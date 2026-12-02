@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-02T15:21:13.848952+00:00",
-  "last_successful_at": "2026-12-02T15:21:13.848952+00:00",
-  "last_attempted_at": "2026-12-02T15:21:13.848952+00:00",
+  "updated_at": "2026-12-02T18:28:31.519101+00:00",
+  "last_successful_at": "2026-12-02T18:28:31.519101+00:00",
+  "last_attempted_at": "2026-12-02T18:28:31.519101+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
@@ -45,7 +45,7 @@
       "location_country": "",
       "location_region": "무안군",
       "location_city": "",
-      "search_document": "초당대학교 비행교육원 비행교관 채용 초당대학교 무안군 4 ,학교(초·중·고·대학·특수),교직원·조교, 비행,교관 무안군 조종사 비행교관 FI 비행교관",
+      "search_document": "초당대학교 비행교육원 비행교관 채용 초당대학교 무안군 4 ,학교(초·중·고·대학·특수),교직원·조교, 비행교관 비행,교관,항공운항,항공정비,교육생관리 무안군 조종사 비행교관 FI 비행교관",
       "raw_payload": {
         "source_record": {
           "id": "50466236",
@@ -93,7 +93,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 15,
+          "readCount": 159,
           "badges": [
             {
               "code": "RECOMMENDED_JOB_CHANGE",
@@ -101,7 +101,7 @@
             }
           ],
           "badgesV2": [],
-          "_internal_score": 2722.9312,
+          "_internal_score": 4294.996,
           "_internal_weightValue": 10,
           "_internal_keywordList": [
             "비행",
@@ -111,13 +111,13 @@
             "대학교"
           ],
           "_internal_featureWorkCode": "조교,교직원",
-          "_internal_featureIndustryCode": "중,대학,특수),고,학교(초",
-          "_internal_featureToolCode": "",
-          "_internal_featureSkillCode": "비행,교관",
+          "_internal_featureIndustryCode": "중,대학,특수),고,학교(초,드론",
+          "_internal_featureToolCode": "비행교관",
+          "_internal_featureSkillCode": "비행,교관,항공운항,항공정비,교육생관리",
           "_internal_featureCompanyCode": "초당대학교",
           "_internal_featureLocationCode": "무안군",
-          "_internal_featureTotalCode": "중,조교,무안군,대학,특수),고,학교(초,비행,초당대학교,교직원,교관",
-          "popularityScore": 15,
+          "_internal_featureTotalCode": "항공운항,고,학교(초,초당대학교,교직원,항공정비,조교,비행교관,무안군,중,드론,대학,특수),비행,교관,교육생관리",
+          "popularityScore": 160,
           "payRange": {
             "start": "0",
             "end": "0"
