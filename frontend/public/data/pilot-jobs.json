@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-04T06:26:25.588102+00:00",
-  "last_successful_at": "2026-12-04T06:26:25.588102+00:00",
-  "last_attempted_at": "2026-12-04T06:26:25.588102+00:00",
+  "updated_at": "2026-12-04T09:19:04.748993+00:00",
+  "last_successful_at": "2026-12-04T09:19:04.748993+00:00",
+  "last_attempted_at": "2026-12-04T09:19:04.748993+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
@@ -96,20 +96,12 @@
           "readCount": 246,
           "badges": [
             {
-              "code": "B1796365688990",
-              "attributes": {}
-            },
-            {
               "code": "LUCKY_JOB_OPPORTUNITY",
-              "attributes": {}
-            },
-            {
-              "code": "A1796365688990",
               "attributes": {}
             }
           ],
           "badgesV2": [],
-          "_internal_score": 4251.1836,
+          "_internal_score": 4240.3857,
           "_internal_weightValue": 10,
           "_internal_keywordList": [
             "비행",
