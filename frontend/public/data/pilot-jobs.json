@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-07T15:18:04.519691+00:00",
-  "last_successful_at": "2026-12-07T15:18:04.519691+00:00",
-  "last_attempted_at": "2026-12-07T15:18:04.519691+00:00",
+  "updated_at": "2026-12-07T18:20:42.598242+00:00",
+  "last_successful_at": "2026-12-07T18:20:42.598242+00:00",
+  "last_attempted_at": "2026-12-07T18:20:42.598242+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
@@ -14,7 +14,7 @@
       "title": "운항승무원 채용(신입)",
       "company": "㈜첨단공간정보",
       "company_slug": "첨단공간정보",
-      "location": "",
+      "location": "김포공항,신방화,송정,마곡,강서구,공항시장",
       "employment_type": "",
       "employment_type_code": "full_time",
       "experience": "1",
@@ -35,14 +35,14 @@
       "license_tags": [],
       "aircraft_category": "fixed_wing",
       "aircraft_types": [],
-      "summary": "1",
+      "summary": "김포공항,신방화,송정,마곡,강서구,공항시장 · 1",
       "posted_at": "2026-12-07T16:23:44.577+09:00",
       "deadline_at": "2027-01-07T23:00:00+09:00",
       "is_always_open": false,
       "location_country": "",
-      "location_region": "",
+      "location_region": "김포공항,신방화,송정,마곡,강서구,공항시장",
       "location_city": "",
-      "search_document": "운항승무원 채용(신입) ㈜첨단공간정보 1 ,건설·시공·토목·조경,조종·기관사, 운항승무원",
+      "search_document": "운항승무원 채용(신입) ㈜첨단공간정보 김포공항,신방화,송정,마곡,강서구,공항시장 1 ,건설·시공·토목·조경,조종·기관사, 승무원,운항 김포공항,신방화,송정,마곡,강서구,공항시장 운항승무원",
       "raw_payload": {
         "source_record": {
           "id": "50498565",
@@ -66,7 +66,7 @@
           "careerType": "1",
           "careerRange": 0,
           "educationCode": "0",
-          "benefitNameList": null,
+          "benefitNameList": [],
           "companyName": "㈜첨단공간정보",
           "companyType": "0",
           "isExposeWorkCompany": false,
@@ -91,7 +91,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 0,
+          "readCount": 40,
           "badges": [
             {
               "code": "RECOMMENDED_JOB_CHANGE",
@@ -104,17 +104,17 @@
               "attributes": {}
             }
           ],
-          "_internal_score": 1027.5735,
+          "_internal_score": 1917.6204,
           "_internal_weightValue": 10,
           "_internal_keywordList": null,
-          "_internal_featureWorkCode": null,
-          "_internal_featureIndustryCode": null,
-          "_internal_featureToolCode": null,
-          "_internal_featureSkillCode": null,
-          "_internal_featureCompanyCode": null,
-          "_internal_featureLocationCode": null,
-          "_internal_featureTotalCode": null,
-          "popularityScore": 0,
+          "_internal_featureWorkCode": "기관사,조종",
+          "_internal_featureIndustryCode": "건설,조경,시공,토목",
+          "_internal_featureToolCode": "",
+          "_internal_featureSkillCode": "승무원,운항",
+          "_internal_featureCompanyCode": "첨단공간정보",
+          "_internal_featureLocationCode": "김포공항,신방화,송정,마곡,강서구,공항시장",
+          "_internal_featureTotalCode": "김포공항,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,공항시장",
+          "popularityScore": 41,
           "payRange": {
             "start": "0",
             "end": "0"
@@ -133,7 +133,7 @@
           "job_no": "50498565",
           "title": "운항승무원 채용(신입)",
           "company": "㈜첨단공간정보",
-          "location": "",
+          "location": "김포공항,신방화,송정,마곡,강서구,공항시장",
           "employment_type": "",
           "experience": "1",
           "deadline_text": "2027.01.07",
@@ -149,7 +149,7 @@
           "license_tags": [],
           "aircraft_category": "fixed_wing",
           "aircraft_types": [],
-          "summary": "1"
+          "summary": "김포공항,신방화,송정,마곡,강서구,공항시장 · 1"
         }
       }
     },
@@ -240,7 +240,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 392,
+          "readCount": 468,
           "badges": [
             {
               "code": "WAITING_FOR_APPLICANTS",
@@ -248,7 +248,7 @@
             }
           ],
           "badgesV2": [],
-          "_internal_score": 4214.1475,
+          "_internal_score": 4152.3936,
           "_internal_weightValue": 10,
           "_internal_keywordList": [
             "비행",
@@ -263,8 +263,8 @@
           "_internal_featureSkillCode": "비행,교관,항공운항,항공정비,교육생관리",
           "_internal_featureCompanyCode": "초당대학교",
           "_internal_featureLocationCode": "무안군",
-          "_internal_featureTotalCode": "항공운항,고,학교(초,초당대학교,교직원,무안군,조교,비행교관,중,항공정비,드론,대학,특수),비행,교관,교육생관리",
-          "popularityScore": 395,
+          "_internal_featureTotalCode": "항공운항,고,학교(초,초당대학교,교직원,무안군,조교,중,항공정비,비행교관,드론,대학,특수),비행,교관,교육생관리",
+          "popularityScore": 471,
           "payRange": {
             "start": "0",
             "end": "0"
