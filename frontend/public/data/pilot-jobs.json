@@ -1,11 +1,158 @@
 {
-  "updated_at": "2026-12-07T06:35:42.095211+00:00",
-  "last_successful_at": "2026-12-07T06:35:42.095211+00:00",
-  "last_attempted_at": "2026-12-07T06:35:42.095211+00:00",
+  "updated_at": "2026-12-07T09:22:46.236575+00:00",
+  "last_successful_at": "2026-12-07T09:22:46.236575+00:00",
+  "last_attempted_at": "2026-12-07T09:22:46.236575+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
   "items": [
+    {
+      "id": "50498565",
+      "slug": "첨단공간정보-운항승무원-채용신입-50498565",
+      "job_no": "50498565",
+      "source_job_key": "50498565",
+      "title": "운항승무원 채용(신입)",
+      "company": "㈜첨단공간정보",
+      "company_slug": "첨단공간정보",
+      "location": "",
+      "employment_type": "",
+      "employment_type_code": "full_time",
+      "experience": "1",
+      "experience_level": "open",
+      "deadline_text": "2027.01.07",
+      "deadline_date": "2027.01.07",
+      "period_text": "",
+      "d_day": "",
+      "matched_keywords": [
+        "운항승무원"
+      ],
+      "source": "JobKorea Search",
+      "source_code": "jobkorea",
+      "source_label": "JobKorea Search",
+      "url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50498565",
+      "source_url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50498565",
+      "role_family": "other_flight_crew",
+      "license_tags": [],
+      "aircraft_category": "fixed_wing",
+      "aircraft_types": [],
+      "summary": "1",
+      "posted_at": "2026-12-07T16:23:44.577+09:00",
+      "deadline_at": "2027-01-07T23:00:00+09:00",
+      "is_always_open": false,
+      "location_country": "",
+      "location_region": "",
+      "location_city": "",
+      "search_document": "운항승무원 채용(신입) ㈜첨단공간정보 1 ,건설·시공·토목·조경,조종·기관사, 운항승무원",
+      "raw_payload": {
+        "source_record": {
+          "id": "50498565",
+          "legacyJobNo": "52064446",
+          "title": "운항승무원 채용(신입)",
+          "createdAt": "2026-12-07T16:23:44.577+09:00",
+          "postingCompanyName": "㈜첨단공간정보",
+          "userRefType": "C",
+          "memberSystemNo": "132568",
+          "jobOrIndustryCodeList": [
+            "1000019",
+            "1000276"
+          ],
+          "employmentTypeCodeList": [
+            "1/0",
+            "2/1"
+          ],
+          "areaCodeList": [
+            "I040"
+          ],
+          "careerType": "1",
+          "careerRange": 0,
+          "educationCode": "0",
+          "benefitNameList": null,
+          "companyName": "㈜첨단공간정보",
+          "companyType": "0",
+          "isExposeWorkCompany": false,
+          "receptionOptionType": "100000",
+          "applicationPeriod": {
+            "start": "2026-12-07T00:00:00+09:00",
+            "end": "2027-01-07T23:00:00+09:00"
+          },
+          "isSubcontract": false,
+          "isNewcomerJob": false,
+          "jobTypeCode": null,
+          "isExistProductLogo": true,
+          "stockTypeCode": "0",
+          "companyRank": 0,
+          "companySubsidiary": null,
+          "smallGiantCompanyTypeCode": "0",
+          "excellentSmallCompanyTypeCode": 0,
+          "awardInfo": "0",
+          "goodWorkCompanyCodeList": null,
+          "productStatus": 0,
+          "companyLogoPath": "/Images/Logo/128/c/d/2973i00io51602_2020d6adq1795id.gif?p=y&hash=c",
+          "textLogoPath": null,
+          "oemNo": "1",
+          "rewardAmount": 0,
+          "readCount": 0,
+          "badges": [
+            {
+              "code": "RECENT_POSTED_TODAY",
+              "attributes": {}
+            }
+          ],
+          "badgesV2": [
+            {
+              "code": "ENTRY_NEWBIE",
+              "attributes": {}
+            }
+          ],
+          "_internal_score": 1032.8588,
+          "_internal_weightValue": 10,
+          "_internal_keywordList": null,
+          "_internal_featureWorkCode": null,
+          "_internal_featureIndustryCode": null,
+          "_internal_featureToolCode": null,
+          "_internal_featureSkillCode": null,
+          "_internal_featureCompanyCode": null,
+          "_internal_featureLocationCode": null,
+          "_internal_featureTotalCode": null,
+          "popularityScore": 0,
+          "payRange": {
+            "start": "0",
+            "end": "0"
+          },
+          "isAppliedJob": false,
+          "jobClassificationOrIndustry": ",건설·시공·토목·조경,조종·기관사,",
+          "memberId": "cd4523",
+          "payTypeCode": 0,
+          "isStarter": "0",
+          "urlName": "",
+          "companyTypeCode": 1,
+          "ad": null
+        },
+        "normalized": {
+          "id": "50498565",
+          "job_no": "50498565",
+          "title": "운항승무원 채용(신입)",
+          "company": "㈜첨단공간정보",
+          "location": "",
+          "employment_type": "",
+          "experience": "1",
+          "deadline_text": "2027.01.07",
+          "deadline_date": "2027.01.07",
+          "period_text": "",
+          "d_day": "",
+          "matched_keywords": [
+            "운항승무원"
+          ],
+          "source": "JobKorea Search",
+          "url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50498565",
+          "role_family": "other_flight_crew",
+          "license_tags": [],
+          "aircraft_category": "fixed_wing",
+          "aircraft_types": [],
+          "summary": "1"
+        }
+      }
+    },
     {
       "id": "50466236",
       "slug": "초당대학교-초당대학교-비행교육원-비행교관-채용-50466236",
@@ -101,7 +248,7 @@
             }
           ],
           "badgesV2": [],
-          "_internal_score": 4207.648,
+          "_internal_score": 4231.622,
           "_internal_weightValue": 10,
           "_internal_keywordList": [
             "비행",
