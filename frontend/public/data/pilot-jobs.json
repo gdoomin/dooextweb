@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-07T21:16:50.690164+00:00",
-  "last_successful_at": "2026-12-07T21:16:50.690164+00:00",
-  "last_attempted_at": "2026-12-07T21:16:50.690164+00:00",
+  "updated_at": "2026-12-08T00:36:25.448731+00:00",
+  "last_successful_at": "2026-12-08T00:36:25.448731+00:00",
+  "last_attempted_at": "2026-12-08T00:36:25.448731+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
@@ -96,14 +96,6 @@
             {
               "code": "RECOMMENDED_JOB_CHANGE",
               "attributes": {}
-            },
-            {
-              "code": "B1796678283320",
-              "attributes": {}
-            },
-            {
-              "code": "A1796678283320",
-              "attributes": {}
             }
           ],
           "badgesV2": [
@@ -112,7 +104,7 @@
               "attributes": {}
             }
           ],
-          "_internal_score": 1941.4601,
+          "_internal_score": 1928.1771,
           "_internal_weightValue": 10,
           "_internal_keywordList": null,
           "_internal_featureWorkCode": "기관사,조종",
@@ -256,7 +248,7 @@
             }
           ],
           "badgesV2": [],
-          "_internal_score": 4200.8584,
+          "_internal_score": 4187.6196,
           "_internal_weightValue": 10,
           "_internal_keywordList": [
             "비행",
