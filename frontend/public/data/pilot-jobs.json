@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-08T15:17:47.252150+00:00",
-  "last_successful_at": "2026-12-08T15:17:47.252150+00:00",
-  "last_attempted_at": "2026-12-08T15:17:47.252150+00:00",
+  "updated_at": "2026-12-08T18:20:47.960124+00:00",
+  "last_successful_at": "2026-12-08T18:20:47.960124+00:00",
+  "last_attempted_at": "2026-12-08T18:20:47.960124+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
@@ -42,7 +42,7 @@
       "location_country": "",
       "location_region": "김포공항,신방화,송정,마곡,강서구,공항시장",
       "location_city": "",
-      "search_document": "운항승무원 채용(신입) ㈜첨단공간정보 김포공항,신방화,송정,마곡,강서구,공항시장 1 ,건설·시공·토목·조경,조종·기관사, 승무원,운항 김포공항,신방화,송정,마곡,강서구,공항시장 운항승무원",
+      "search_document": "운항승무원 채용(신입) ㈜첨단공간정보 김포공항,신방화,송정,마곡,강서구,공항시장 1 ,건설·시공·토목·조경,조종·기관사, 승무원,운항,측량,영상처리 김포공항,신방화,송정,마곡,강서구,공항시장 운항승무원",
       "raw_payload": {
         "source_record": {
           "id": "50498565",
@@ -91,7 +91,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 40,
+          "readCount": 264,
           "badges": [
             {
               "code": "LUCKY_JOB_OPPORTUNITY",
@@ -104,17 +104,17 @@
               "attributes": {}
             }
           ],
-          "_internal_score": 1931.7421,
+          "_internal_score": 1912.6874,
           "_internal_weightValue": 10,
           "_internal_keywordList": null,
           "_internal_featureWorkCode": "기관사,조종",
-          "_internal_featureIndustryCode": "건설,조경,시공,토목",
+          "_internal_featureIndustryCode": "건설,조경,시공,토목,공간,측량",
           "_internal_featureToolCode": "",
-          "_internal_featureSkillCode": "승무원,운항",
+          "_internal_featureSkillCode": "승무원,운항,측량,영상처리",
           "_internal_featureCompanyCode": "첨단공간정보",
           "_internal_featureLocationCode": "김포공항,신방화,송정,마곡,강서구,공항시장",
-          "_internal_featureTotalCode": "김포공항,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,공항시장",
-          "popularityScore": 41,
+          "_internal_featureTotalCode": "김포공항,공간,측량,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,영상처리,공항시장",
+          "popularityScore": 281,
           "payRange": {
             "start": "0",
             "end": "0"
@@ -240,7 +240,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 468,
+          "readCount": 546,
           "badges": [
             {
               "code": "RECOMMENDED_JOB_CHANGE",
@@ -248,7 +248,7 @@
             }
           ],
           "badgesV2": [],
-          "_internal_score": 4173.1777,
+          "_internal_score": 4188.828,
           "_internal_weightValue": 10,
           "_internal_keywordList": [
             "비행",
@@ -263,8 +263,8 @@
           "_internal_featureSkillCode": "비행,교관,항공운항,항공정비,교육생관리",
           "_internal_featureCompanyCode": "초당대학교",
           "_internal_featureLocationCode": "무안군",
-          "_internal_featureTotalCode": "항공운항,고,학교(초,초당대학교,교직원,무안군,조교,중,항공정비,비행교관,드론,대학,특수),비행,교관,교육생관리",
-          "popularityScore": 471,
+          "_internal_featureTotalCode": "항공운항,고,학교(초,초당대학교,교직원,항공정비,비행교관,조교,무안군,중,드론,대학,특수),비행,교관,교육생관리",
+          "popularityScore": 532,
           "payRange": {
             "start": "0",
             "end": "0"
