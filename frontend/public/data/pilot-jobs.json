@@ -1,9 +1,310 @@
 {
-  "updated_at": "2026-12-11T03:24:03.246017+00:00",
-  "last_successful_at": "2026-12-11T03:24:03.246017+00:00",
-  "last_attempted_at": "2026-12-11T03:24:03.246017+00:00",
+  "updated_at": "2026-12-11T06:31:24.904577+00:00",
+  "last_successful_at": "2026-12-11T06:31:24.904577+00:00",
+  "last_attempted_at": "2026-12-11T06:31:24.904577+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
-  "items": []
+  "items": [
+    {
+      "id": "50498565",
+      "slug": "첨단공간정보-운항승무원-채용신입-50498565",
+      "job_no": "50498565",
+      "source_job_key": "50498565",
+      "title": "운항승무원 채용(신입)",
+      "company": "㈜첨단공간정보",
+      "company_slug": "첨단공간정보",
+      "location": "김포공항,신방화,송정,마곡,강서구,공항시장",
+      "employment_type": "",
+      "employment_type_code": "full_time",
+      "experience": "1",
+      "experience_level": "open",
+      "deadline_text": "2027.01.07",
+      "deadline_date": "2027.01.07",
+      "period_text": "",
+      "d_day": "",
+      "matched_keywords": [
+        "운항승무원"
+      ],
+      "source": "JobKorea Search",
+      "source_code": "jobkorea",
+      "source_label": "JobKorea Search",
+      "url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50498565",
+      "source_url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50498565",
+      "role_family": "other_flight_crew",
+      "license_tags": [],
+      "aircraft_category": "fixed_wing",
+      "aircraft_types": [],
+      "summary": "김포공항,신방화,송정,마곡,강서구,공항시장 · 1",
+      "posted_at": "2026-12-07T16:23:44.577+09:00",
+      "deadline_at": "2027-01-07T23:00:00+09:00",
+      "is_always_open": false,
+      "location_country": "",
+      "location_region": "김포공항,신방화,송정,마곡,강서구,공항시장",
+      "location_city": "",
+      "search_document": "운항승무원 채용(신입) ㈜첨단공간정보 김포공항,신방화,송정,마곡,강서구,공항시장 1 ,건설·시공·토목·조경,조종·기관사, 승무원,운항,측량,영상처리 김포공항,신방화,송정,마곡,강서구,공항시장 운항승무원",
+      "raw_payload": {
+        "source_record": {
+          "id": "50498565",
+          "legacyJobNo": "52064446",
+          "title": "운항승무원 채용(신입)",
+          "createdAt": "2026-12-07T16:23:44.577+09:00",
+          "postingCompanyName": "㈜첨단공간정보",
+          "userRefType": "C",
+          "memberSystemNo": "132568",
+          "jobOrIndustryCodeList": [
+            "1000019",
+            "1000276"
+          ],
+          "employmentTypeCodeList": [
+            "1/0",
+            "2/1"
+          ],
+          "areaCodeList": [
+            "I040"
+          ],
+          "careerType": "1",
+          "careerRange": 0,
+          "educationCode": "0",
+          "benefitNameList": [],
+          "companyName": "㈜첨단공간정보",
+          "companyType": "0",
+          "isExposeWorkCompany": false,
+          "receptionOptionType": "100000",
+          "applicationPeriod": {
+            "start": "2026-12-07T00:00:00+09:00",
+            "end": "2027-01-07T23:00:00+09:00"
+          },
+          "isSubcontract": false,
+          "isNewcomerJob": false,
+          "jobTypeCode": null,
+          "isExistProductLogo": true,
+          "stockTypeCode": "0",
+          "companyRank": 0,
+          "companySubsidiary": null,
+          "smallGiantCompanyTypeCode": "0",
+          "excellentSmallCompanyTypeCode": 0,
+          "awardInfo": "0",
+          "goodWorkCompanyCodeList": null,
+          "productStatus": 0,
+          "companyLogoPath": "/Images/Logo/128/c/d/2973i00io51602_2020d6adq1795id.gif?p=y&hash=c",
+          "textLogoPath": null,
+          "oemNo": "1",
+          "rewardAmount": 0,
+          "readCount": 734,
+          "badges": [
+            {
+              "code": "WAITING_FOR_APPLICANTS",
+              "attributes": {}
+            }
+          ],
+          "badgesV2": [
+            {
+              "code": "ENTRY_NEWBIE",
+              "attributes": {}
+            }
+          ],
+          "_internal_score": 1908.1132,
+          "_internal_weightValue": 10,
+          "_internal_keywordList": null,
+          "_internal_featureWorkCode": "기관사,조종",
+          "_internal_featureIndustryCode": "건설,조경,시공,토목,공간,측량",
+          "_internal_featureToolCode": "",
+          "_internal_featureSkillCode": "승무원,운항,측량,영상처리",
+          "_internal_featureCompanyCode": "첨단공간정보",
+          "_internal_featureLocationCode": "김포공항,신방화,송정,마곡,강서구,공항시장",
+          "_internal_featureTotalCode": "김포공항,공간,측량,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,영상처리,공항시장",
+          "popularityScore": 777,
+          "payRange": {
+            "start": "0",
+            "end": "0"
+          },
+          "isAppliedJob": false,
+          "jobClassificationOrIndustry": ",건설·시공·토목·조경,조종·기관사,",
+          "memberId": "cd4523",
+          "payTypeCode": 0,
+          "isStarter": "0",
+          "urlName": "",
+          "companyTypeCode": 1,
+          "ad": null
+        },
+        "normalized": {
+          "id": "50498565",
+          "job_no": "50498565",
+          "title": "운항승무원 채용(신입)",
+          "company": "㈜첨단공간정보",
+          "location": "김포공항,신방화,송정,마곡,강서구,공항시장",
+          "employment_type": "",
+          "experience": "1",
+          "deadline_text": "2027.01.07",
+          "deadline_date": "2027.01.07",
+          "period_text": "",
+          "d_day": "",
+          "matched_keywords": [
+            "운항승무원"
+          ],
+          "source": "JobKorea Search",
+          "url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50498565",
+          "role_family": "other_flight_crew",
+          "license_tags": [],
+          "aircraft_category": "fixed_wing",
+          "aircraft_types": [],
+          "summary": "김포공항,신방화,송정,마곡,강서구,공항시장 · 1"
+        }
+      }
+    },
+    {
+      "id": "50466236",
+      "slug": "초당대학교-초당대학교-비행교육원-비행교관-채용-50466236",
+      "job_no": "50466236",
+      "source_job_key": "50466236",
+      "title": "초당대학교 비행교육원 비행교관 채용",
+      "company": "초당대학교",
+      "company_slug": "초당대학교",
+      "location": "무안군",
+      "employment_type": "",
+      "employment_type_code": "full_time",
+      "experience": "4",
+      "experience_level": "open",
+      "deadline_text": "2026.12.13",
+      "deadline_date": "2026.12.13",
+      "period_text": "",
+      "d_day": "",
+      "matched_keywords": [
+        "조종사",
+        "비행교관"
+      ],
+      "source": "JobKorea Search",
+      "source_code": "jobkorea",
+      "source_label": "JobKorea Search",
+      "url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50466236",
+      "source_url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50466236",
+      "role_family": "flight_instructor",
+      "license_tags": [
+        "FI"
+      ],
+      "aircraft_category": "fixed_wing",
+      "aircraft_types": [],
+      "summary": "무안군 · 4",
+      "posted_at": "2026-12-01T17:13:45.167+09:00",
+      "deadline_at": "2026-12-13T23:00:00+09:00",
+      "is_always_open": false,
+      "location_country": "",
+      "location_region": "무안군",
+      "location_city": "",
+      "search_document": "초당대학교 비행교육원 비행교관 채용 초당대학교 무안군 4 ,학교(초·중·고·대학·특수),교직원·조교, 비행교관 비행,교관,항공운항,항공정비,교육생관리 무안군 조종사 비행교관 FI 비행교관",
+      "raw_payload": {
+        "source_record": {
+          "id": "50466236",
+          "legacyJobNo": "52036386",
+          "title": "초당대학교 비행교육원 비행교관 채용",
+          "createdAt": "2026-12-01T17:13:45.167+09:00",
+          "postingCompanyName": "초당대학교",
+          "userRefType": "C",
+          "memberSystemNo": "618645",
+          "jobOrIndustryCodeList": [
+            "1000021",
+            "1000352"
+          ],
+          "employmentTypeCodeList": [
+            "2/0"
+          ],
+          "areaCodeList": [
+            "L090"
+          ],
+          "careerType": "4",
+          "careerRange": 0,
+          "educationCode": "5",
+          "benefitNameList": [],
+          "companyName": "초당대학교",
+          "companyType": "0",
+          "isExposeWorkCompany": false,
+          "receptionOptionType": "000010",
+          "applicationPeriod": {
+            "start": "2026-12-01T00:00:00+09:00",
+            "end": "2026-12-13T23:00:00+09:00"
+          },
+          "isSubcontract": false,
+          "isNewcomerJob": false,
+          "jobTypeCode": null,
+          "isExistProductLogo": true,
+          "stockTypeCode": "0",
+          "companyRank": 0,
+          "companySubsidiary": null,
+          "smallGiantCompanyTypeCode": "0",
+          "excellentSmallCompanyTypeCode": 0,
+          "awardInfo": "0",
+          "goodWorkCompanyCodeList": null,
+          "productStatus": 0,
+          "companyLogoPath": "/Images/Logo/128/c/d/2617s00srbo85362_3820z8czpcn2260sz.gif?p=y&hash=c",
+          "textLogoPath": null,
+          "oemNo": "1",
+          "rewardAmount": 0,
+          "readCount": 696,
+          "badges": [
+            {
+              "code": "LUCKY_JOB_OPPORTUNITY",
+              "attributes": {}
+            }
+          ],
+          "badgesV2": [],
+          "_internal_score": 4273.07,
+          "_internal_weightValue": 10,
+          "_internal_keywordList": [
+            "비행",
+            "비행교관",
+            "조종교육",
+            "비행실습지도",
+            "대학교"
+          ],
+          "_internal_featureWorkCode": "조교,교직원",
+          "_internal_featureIndustryCode": "중,대학,특수),고,학교(초,드론",
+          "_internal_featureToolCode": "비행교관",
+          "_internal_featureSkillCode": "비행,교관,항공운항,항공정비,교육생관리",
+          "_internal_featureCompanyCode": "초당대학교",
+          "_internal_featureLocationCode": "무안군",
+          "_internal_featureTotalCode": "항공운항,고,학교(초,초당대학교,교직원,무안군,비행교관,조교,항공정비,중,드론,대학,특수),비행,교관,교육생관리",
+          "popularityScore": 451,
+          "payRange": {
+            "start": "0",
+            "end": "0"
+          },
+          "isAppliedJob": false,
+          "jobClassificationOrIndustry": ",학교(초·중·고·대학·특수),교직원·조교,",
+          "memberId": "cdus0416",
+          "payTypeCode": 0,
+          "isStarter": "0",
+          "urlName": "",
+          "companyTypeCode": 9,
+          "ad": null
+        },
+        "normalized": {
+          "id": "50466236",
+          "job_no": "50466236",
+          "title": "초당대학교 비행교육원 비행교관 채용",
+          "company": "초당대학교",
+          "location": "무안군",
+          "employment_type": "",
+          "experience": "4",
+          "deadline_text": "2026.12.13",
+          "deadline_date": "2026.12.13",
+          "period_text": "",
+          "d_day": "",
+          "matched_keywords": [
+            "조종사",
+            "비행교관"
+          ],
+          "source": "JobKorea Search",
+          "url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50466236",
+          "role_family": "flight_instructor",
+          "license_tags": [
+            "FI"
+          ],
+          "aircraft_category": "fixed_wing",
+          "aircraft_types": [],
+          "summary": "무안군 · 4"
+        }
+      }
+    }
+  ]
 }
