@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-12T15:18:03.573790+00:00",
-  "last_successful_at": "2026-12-12T15:18:03.573790+00:00",
-  "last_attempted_at": "2026-12-12T15:18:03.573790+00:00",
+  "updated_at": "2026-12-12T18:21:56.643838+00:00",
+  "last_successful_at": "2026-12-12T18:21:56.643838+00:00",
+  "last_attempted_at": "2026-12-12T18:21:56.643838+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
@@ -91,7 +91,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 902,
+          "readCount": 997,
           "badges": [
             {
               "code": "RECOMMENDED_JOB_CHANGE",
@@ -104,7 +104,7 @@
               "attributes": {}
             }
           ],
-          "_internal_score": 1882.4458,
+          "_internal_score": 1890.0057,
           "_internal_weightValue": 10,
           "_internal_keywordList": null,
           "_internal_featureWorkCode": "기관사,조종",
@@ -113,8 +113,8 @@
           "_internal_featureSkillCode": "승무원,운항,측량,영상처리",
           "_internal_featureCompanyCode": "첨단공간정보",
           "_internal_featureLocationCode": "김포공항,신방화,송정,마곡,강서구,공항시장",
-          "_internal_featureTotalCode": "공간,김포공항,측량,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,영상처리,공항시장",
-          "popularityScore": 954,
+          "_internal_featureTotalCode": "김포공항,공간,측량,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,영상처리,공항시장",
+          "popularityScore": 1052,
           "payRange": {
             "start": "0",
             "end": "0"
@@ -240,7 +240,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 755,
+          "readCount": 810,
           "badges": [
             {
               "code": "DEADLINE_TODAY",
@@ -253,7 +253,7 @@
               "attributes": {}
             }
           ],
-          "_internal_score": 4213.8584,
+          "_internal_score": 4197.19,
           "_internal_weightValue": 10,
           "_internal_keywordList": [
             "비행",
@@ -268,8 +268,8 @@
           "_internal_featureSkillCode": "비행,교관,항공운항,항공정비,교육생관리",
           "_internal_featureCompanyCode": "초당대학교",
           "_internal_featureLocationCode": "무안군",
-          "_internal_featureTotalCode": "항공운항,고,학교(초,초당대학교,교직원,중,조교,비행교관,무안군,항공정비,드론,대학,특수),비행,교관,교육생관리",
-          "popularityScore": 456,
+          "_internal_featureTotalCode": "항공운항,고,학교(초,초당대학교,교직원,항공정비,조교,무안군,중,비행교관,드론,대학,특수),비행,교관,교육생관리",
+          "popularityScore": 478,
           "payRange": {
             "start": "0",
             "end": "0"
