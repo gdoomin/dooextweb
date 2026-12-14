@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-14T15:21:50.809147+00:00",
-  "last_successful_at": "2026-12-14T15:21:50.809147+00:00",
-  "last_attempted_at": "2026-12-14T15:21:50.809147+00:00",
+  "updated_at": "2026-12-14T18:21:34.379344+00:00",
+  "last_successful_at": "2026-12-14T18:21:34.379344+00:00",
+  "last_attempted_at": "2026-12-14T18:21:34.379344+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
@@ -14,7 +14,7 @@
       "title": "외국계항공사 운항 승무원 (파일럿) 출입국 지원업무",
       "company": "㈜에어맨",
       "company_slug": "에어맨",
-      "location": "",
+      "location": "인천공항1터미널,영종구,인천전지역",
       "employment_type": "",
       "employment_type_code": "full_time",
       "experience": "4",
@@ -36,14 +36,14 @@
       "license_tags": [],
       "aircraft_category": "fixed_wing",
       "aircraft_types": [],
-      "summary": "4",
+      "summary": "인천공항1터미널,영종구,인천전지역 · 4",
       "posted_at": "2026-12-14T16:53:43.93+09:00",
       "deadline_at": "2026-12-20T23:00:00+09:00",
       "is_always_open": false,
-      "location_country": "",
-      "location_region": "",
+      "location_country": "KR",
+      "location_region": "인천공항1터미널,영종구,인천전지역",
       "location_city": "",
-      "search_document": "외국계항공사 운항 승무원 (파일럿) 출입국 지원업무 ㈜에어맨 4 ,호텔·여행·항공,호텔종사자,여행에이전트, 조종사 파일럿 조종사",
+      "search_document": "외국계항공사 운항 승무원 (파일럿) 출입국 지원업무 ㈜에어맨 인천공항1터미널,영종구,인천전지역 4 ,호텔·여행·항공,호텔종사자,여행에이전트, 지원업무,출입국,외항사,승무원 인천공항1터미널,영종구,인천전지역 조종사 파일럿 조종사",
       "raw_payload": {
         "source_record": {
           "id": "50538126",
@@ -68,7 +68,7 @@
           "careerType": "4",
           "careerRange": 0,
           "educationCode": "0",
-          "benefitNameList": null,
+          "benefitNameList": [],
           "companyName": "㈜에어맨",
           "companyType": "0",
           "isExposeWorkCompany": false,
@@ -93,7 +93,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 0,
+          "readCount": 87,
           "badges": [
             {
               "code": "LUCKY_JOB_OPPORTUNITY",
@@ -101,20 +101,20 @@
             }
           ],
           "badgesV2": [],
-          "_internal_score": 462.8323,
+          "_internal_score": 463.2428,
           "_internal_weightValue": 10,
           "_internal_keywordList": [
             "출입국 지원업무",
             "행정업무"
           ],
-          "_internal_featureWorkCode": null,
-          "_internal_featureIndustryCode": null,
-          "_internal_featureToolCode": null,
-          "_internal_featureSkillCode": null,
-          "_internal_featureCompanyCode": null,
-          "_internal_featureLocationCode": null,
-          "_internal_featureTotalCode": null,
-          "popularityScore": 0,
+          "_internal_featureWorkCode": "호텔종사자,여행에이전트",
+          "_internal_featureIndustryCode": "여행,호텔,항공",
+          "_internal_featureToolCode": "",
+          "_internal_featureSkillCode": "지원업무,출입국,외항사,승무원",
+          "_internal_featureCompanyCode": "에어맨",
+          "_internal_featureLocationCode": "인천공항1터미널,영종구,인천전지역",
+          "_internal_featureTotalCode": "호텔종사자,지원업무,인천공항1터미널,출입국,외항사,여행에이전트,영종구,승무원,여행,인천전지역,호텔,항공,에어맨",
+          "popularityScore": 94,
           "payRange": {
             "start": "0",
             "end": "0"
@@ -133,7 +133,7 @@
           "job_no": "50538126",
           "title": "외국계항공사 운항 승무원 (파일럿) 출입국 지원업무",
           "company": "㈜에어맨",
-          "location": "",
+          "location": "인천공항1터미널,영종구,인천전지역",
           "employment_type": "",
           "experience": "4",
           "deadline_text": "2026.12.20",
@@ -150,7 +150,7 @@
           "license_tags": [],
           "aircraft_category": "fixed_wing",
           "aircraft_types": [],
-          "summary": "4"
+          "summary": "인천공항1터미널,영종구,인천전지역 · 4"
         }
       }
     },
@@ -239,7 +239,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 1090,
+          "readCount": 1254,
           "badges": [
             {
               "code": "VIEWS_OVER_1000",
@@ -252,7 +252,7 @@
               "attributes": {}
             }
           ],
-          "_internal_score": 1906.0195,
+          "_internal_score": 1898.284,
           "_internal_weightValue": 10,
           "_internal_keywordList": null,
           "_internal_featureWorkCode": "기관사,조종",
@@ -261,8 +261,8 @@
           "_internal_featureSkillCode": "승무원,운항,측량,영상처리",
           "_internal_featureCompanyCode": "첨단공간정보",
           "_internal_featureLocationCode": "김포공항,신방화,송정,마곡,강서구,공항시장",
-          "_internal_featureTotalCode": "공간,김포공항,측량,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,영상처리,공항시장",
-          "popularityScore": 1149,
+          "_internal_featureTotalCode": "김포공항,공간,측량,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,영상처리,공항시장",
+          "popularityScore": 1275,
           "payRange": {
             "start": "0",
             "end": "0"
