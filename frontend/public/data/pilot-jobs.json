@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-16T06:22:58.789986+00:00",
-  "last_successful_at": "2026-12-16T06:22:58.789986+00:00",
-  "last_attempted_at": "2026-12-16T06:22:58.789986+00:00",
+  "updated_at": "2026-12-16T09:17:26.849299+00:00",
+  "last_successful_at": "2026-12-16T09:17:26.849299+00:00",
+  "last_attempted_at": "2026-12-16T09:17:26.849299+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
@@ -96,12 +96,20 @@
           "readCount": 258,
           "badges": [
             {
+              "code": "B1797412732890",
+              "attributes": {}
+            },
+            {
+              "code": "A1797412732890",
+              "attributes": {}
+            },
+            {
               "code": "WAITING_FOR_APPLICANTS",
               "attributes": {}
             }
           ],
           "badgesV2": [],
-          "_internal_score": 461.18848,
+          "_internal_score": 463.46118,
           "_internal_weightValue": 10,
           "_internal_keywordList": [
             "출입국 지원업무",
@@ -252,7 +260,7 @@
               "attributes": {}
             }
           ],
-          "_internal_score": 1910.3209,
+          "_internal_score": 1931.8104,
           "_internal_weightValue": 10,
           "_internal_keywordList": null,
           "_internal_featureWorkCode": "기관사,조종",
