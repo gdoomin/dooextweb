@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-19T15:16:51.843429+00:00",
-  "last_successful_at": "2026-12-19T15:16:51.843429+00:00",
-  "last_attempted_at": "2026-12-19T15:16:51.843429+00:00",
+  "updated_at": "2026-12-19T18:16:53.301208+00:00",
+  "last_successful_at": "2026-12-19T18:16:53.301208+00:00",
+  "last_attempted_at": "2026-12-19T18:16:53.301208+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
@@ -93,7 +93,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 735,
+          "readCount": 850,
           "badges": [
             {
               "code": "DEADLINE_TODAY",
@@ -106,7 +106,7 @@
               "attributes": {}
             }
           ],
-          "_internal_score": 452.06387,
+          "_internal_score": 451.58087,
           "_internal_weightValue": 10,
           "_internal_keywordList": [
             "출입국 지원업무",
@@ -118,8 +118,8 @@
           "_internal_featureSkillCode": "지원업무,출입국,외항사,승무원,운전,영어회화,시스템입력,행정",
           "_internal_featureCompanyCode": "에어맨",
           "_internal_featureLocationCode": "인천공항1터미널,영종구,인천전지역",
-          "_internal_featureTotalCode": "영어회화,출입국,승무원,인천전지역,호텔,항공,호텔종사자,지원업무,운전,인천공항1터미널,항공사,시스템입력,행정,외항사,여행에이전트,영종구,여행,화물,여행사,에어맨",
-          "popularityScore": 809,
+          "_internal_featureTotalCode": "출입국,영어회화,승무원,인천전지역,호텔,항공,호텔종사자,지원업무,운전,인천공항1터미널,항공사,시스템입력,행정,외항사,여행에이전트,영종구,여행,화물,여행사,에어맨",
+          "popularityScore": 934,
           "payRange": {
             "start": "0",
             "end": "0"
@@ -244,7 +244,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 1867,
+          "readCount": 1976,
           "badges": [
             {
               "code": "VIEWS_OVER_1000",
@@ -257,7 +257,7 @@
               "attributes": {}
             }
           ],
-          "_internal_score": 1884.2823,
+          "_internal_score": 1872.3551,
           "_internal_weightValue": 10,
           "_internal_keywordList": null,
           "_internal_featureWorkCode": "기관사,조종",
@@ -267,7 +267,7 @@
           "_internal_featureCompanyCode": "첨단공간정보",
           "_internal_featureLocationCode": "김포공항,신방화,송정,마곡,강서구,공항시장",
           "_internal_featureTotalCode": "김포공항,공간,측량,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,영상처리,공항시장",
-          "popularityScore": 996,
+          "popularityScore": 1006,
           "payRange": {
             "start": "0",
             "end": "0"
