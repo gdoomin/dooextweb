@@ -1,3 +1,4 @@
+import { parseKmlXml } from "./parse-kml-xml";
 import JSZip from "jszip";
 
 import type { KmzGroundOverlay, KmzPointMarker, KmzVisualPayload } from "@/lib/convert";
@@ -22,17 +23,15 @@ export async function extractKmzForConversion(file: File): Promise<KmzExtraction
     throw new Error("KMZ 파일 내부에서 KML을 찾지 못했습니다.");
   }
 
-  const kmlText = await kmlEntry.async("text");
-  const parser = new DOMParser();
-  const xmlDoc = parser.parseFromString(kmlText, "application/xml");
-  if (xmlDoc.querySelector("parsererror")) {
-    throw new Error("KMZ 내부 KML 파싱에 실패했습니다.");
-  }
+  if (Object.keys(zip.files).length > 4096) throw new Error("KMZ 내부 파일 수가 4,096개를 초과합니다.");
+  const budget = { remaining: 256 * 1024 * 1024 };
+  const kmlText = new TextDecoder().decode(await readEntry(kmlEntry, budget));
+  const xmlDoc = parseKmlXml(kmlText);
 
   const kmlDir = resolveDirectory(kmlEntry.name);
   const assetIndex = buildAssetIndex(zip);
   const assetCache = new Map<string, string>();
-  const resolveAssetHref = createAssetResolver(assetIndex, assetCache, kmlDir);
+  const resolveAssetHref = createAssetResolver(assetIndex, assetCache, kmlDir, budget);
 
   const styleIcons = collectStyleIcons(xmlDoc);
   const styleMap = collectStyleMap(xmlDoc);
@@ -112,6 +111,7 @@ function createAssetResolver(
   index: Map<string, JSZip.JSZipObject>,
   cache: Map<string, string>,
   kmlDir: string,
+  budget: Budget,
 ): AssetResolver {
   return async (rawHref: string) => {
     const href = String(rawHref || "").trim();
@@ -136,7 +136,7 @@ function createAssetResolver(
       if (!entry) {
         continue;
       }
-      const dataUrl = await zipEntryToDataUrl(entry);
+      const dataUrl = await zipEntryToDataUrl(entry, budget);
       cache.set(key, dataUrl);
       return dataUrl;
     }
@@ -145,9 +145,45 @@ function createAssetResolver(
   };
 }
 
-async function zipEntryToDataUrl(entry: JSZip.JSZipObject): Promise<string> {
+type Budget = { remaining: number };
+
+// JSZip exposes internalStream on ZipObject, but its TypeScript declaration omits it.
+export function readEntry(entry: JSZip.JSZipObject, budget: Budget): Promise<Uint8Array> {
+  const stream = (entry as JSZip.JSZipObject & {
+    internalStream(type: "uint8array"): JSZip.JSZipStreamHelper<Uint8Array>;
+  }).internalStream("uint8array");
+  return new Promise((resolve, reject) => {
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    stream.on("data", (chunk) => {
+      budget.remaining -= chunk.byteLength;
+      if (budget.remaining < 0) {
+        stream.pause();
+        reject(new Error("압축 해제 용량이 256MB를 초과합니다. 파일을 나누어 주세요."));
+        return;
+      }
+      chunks.push(chunk);
+      size += chunk.byteLength;
+    }).on("error", reject).on("end", () => {
+      const bytes = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      resolve(bytes);
+    }).resume();
+  });
+}
+
+async function zipEntryToDataUrl(entry: JSZip.JSZipObject, budget: Budget): Promise<string> {
   const mime = guessMimeType(entry.name);
-  const base64 = await entry.async("base64");
+  const bytes = await readEntry(entry, budget);
+  let base64 = "";
+  // Multiples of three keep padding confined to the last block.
+  for (let i = 0; i < bytes.length; i += 24576) {
+    base64 += btoa(String.fromCharCode(...bytes.subarray(i, i + 24576)));
+  }
   return `data:${mime};base64,${base64}`;
 }
 
@@ -174,9 +210,9 @@ function guessMimeType(path: string): string {
   return "application/octet-stream";
 }
 
-function collectElementsByLocalName(root: ParentNode, localName: string): Element[] {
+function collectElementsByLocalName(root: Document | Element, localName: string): Element[] {
   const needle = localName.toLowerCase();
-  return Array.from(root.querySelectorAll("*")).filter((node) => nodeLocalName(node) === needle);
+  return Array.from(root.getElementsByTagName("*")).filter((node) => nodeLocalName(node) === needle);
 }
 
 function nodeLocalName(node: Element): string {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchBillingStatus } from "../src/lib/convert.ts";
+import { buildUserHeaders, fetchBillingStatus } from "../src/lib/convert.ts";
 
 test("parallel membership requests share a lookup but later refreshes use fresh data", async () => {
   const original = globalThis.fetch;
@@ -34,4 +34,10 @@ test("failed requests are removed so membership can be checked again", async () 
     assert.equal((await fetchBillingStatus("retry-user", "", "test-token")).plan_code, "legacy");
     assert.equal(calls, 2);
   } finally { globalThis.fetch = original; }
+});
+
+test("member requests send only the verified-session credential", () => {
+  assert.deepEqual(buildUserHeaders("member", "a@example.org", "session"), { Authorization: "Bearer session" });
+  assert.throws(() => buildUserHeaders("member"), /로그인/);
+  assert.deepEqual(buildUserHeaders(""), {});
 });

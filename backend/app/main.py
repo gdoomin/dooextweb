@@ -11,6 +11,7 @@ import sys
 import hashlib
 import time
 import threading
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
@@ -22,6 +23,7 @@ from urllib.request import Request as UrlRequest, urlopen
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel
@@ -237,7 +239,7 @@ FONTS_DIR = ASSETS_DIR / "fonts"
 POPUP_NOTICE_PATH = RUNTIME_DIR / "popup_notice.json"
 PROMO_CODES_PATH = RUNTIME_DIR / "promo_codes.json"
 
-DEFAULT_POPUP_NOTICE_MESSAGE = "筌왖疫?筌띾Ŧ猷???덈┷野?????肉???낅쑓??꾨뱜 餓λ쵐???덈뼄. 雅뚭쑴???몃빍??"
+DEFAULT_POPUP_NOTICE_MESSAGE = "공지사항을 확인해 주세요."
 
 USER_HISTORY_LIMIT = 50
 HISTORY_SUPABASE_FETCH_LIMIT = 500
@@ -490,10 +492,13 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 
 def _job_path(job_id: str) -> Path:
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", job_id):
+        raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
     return JOBS_DIR / f"{job_id}.json"
 
 
@@ -549,7 +554,7 @@ def _history_paths_for_identity(user_id: str, user_email: str) -> list[Path]:
 
     if normalized_user_id:
         paths.append(_user_history_path(normalized_user_id))
-    if normalized_email:
+    elif normalized_email:
         paths.append(_user_email_history_path(normalized_email))
 
     unique_paths: list[Path] = []
@@ -646,11 +651,7 @@ def _history_supabase_fetch(user_id: str, user_email: str, access_token: str = "
         ("order", "uploaded_at.desc"),
         ("limit", str(HISTORY_SUPABASE_FETCH_LIMIT)),
     ]
-    if normalized_user_id and normalized_email:
-        encoded_user_id = quote(normalized_user_id, safe="-_.")
-        encoded_email = quote(normalized_email, safe="@-_.")
-        query_items.append(("or", f"(user_id.eq.{encoded_user_id},user_email.eq.{encoded_email})"))
-    elif normalized_user_id:
+    if normalized_user_id:
         query_items.append(("user_id", f"eq.{quote(normalized_user_id, safe='-_.')}"))
     else:
         query_items.append(("user_email", f"eq.{quote(normalized_email, safe='@-_.')}"))
@@ -800,11 +801,7 @@ def _history_supabase_delete_all(user_id: str, user_email: str, access_token: st
     if not supabase_url or not table_name:
         return 0
 
-    if normalized_user_id and normalized_email:
-        encoded_user_id = quote(normalized_user_id, safe="-_.")
-        encoded_email = quote(normalized_email, safe="@-_.")
-        query_items = [("or", f"(user_id.eq.{encoded_user_id},user_email.eq.{encoded_email})")]
-    elif normalized_user_id:
+    if normalized_user_id:
         query_items = [("user_id", f"eq.{quote(normalized_user_id, safe='-_.')}")]
     else:
         query_items = [("user_email", f"eq.{quote(normalized_email, safe='@-_.')}")]
@@ -1370,6 +1367,9 @@ def _viewer_state_supabase_upsert(job: dict, payload: dict, access_token: str = 
         if _viewer_state_supabase_upsert_one(config, headers, row=row, conflict_key="storage_key"):
             success = True
 
+    if success:
+        return True
+
     # Backward compatibility with legacy table schema using job_id unique key.
     legacy_row = {
         "job_id": job_id,
@@ -1390,7 +1390,7 @@ def _home_state_storage_keys(user_id: str, user_email: str) -> list[str]:
     keys: list[str] = []
     if normalized_user_id:
         keys.append(f"home:user_id:{normalized_user_id}")
-    if normalized_email:
+    elif normalized_email:
         keys.append(f"home:user_email:{normalized_email}")
     deduped: list[str] = []
     seen: set[str] = set()
@@ -1479,8 +1479,23 @@ def _load_json(path: Path, default):
 
 
 def _save_json(path: Path, data) -> None:
-    with path.open("w", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=False, indent=2)
+    # Readers see either the previous complete document or the new one.
+    temp = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+    try:
+        with temp.open("x", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+# Bounded stripes serialize read-modify-write operations in this single-worker service.
+_account_locks = [threading.RLock() for _ in range(256)]
+
+
+def _account_lock(user_id: str):
+    return _account_locks[hash(user_id) % len(_account_locks)]
+
 
 
 def _encode_image_data_url(mime_type: str, image_bytes: bytes) -> str:
@@ -2117,6 +2132,9 @@ def _safe_int(value: Any, default: int = 0) -> int:
         return default
 
 
+_activity_lock = threading.Lock()
+
+
 def _record_user_activity(request: Request, user_id: str, user_email: str) -> None:
     normalized_user_id = _normalize_user_identity(user_id)
     normalized_email = _normalize_user_email(user_email)
@@ -2129,38 +2147,35 @@ def _record_user_activity(request: Request, user_id: str, user_email: str) -> No
     accessed_at = _utc_now_iso()
     now_dt = _parse_iso_datetime(accessed_at)
 
-    for path in paths:
-        payload = _load_json(path, {})
-        if not isinstance(payload, dict):
-            payload = {}
+    with _activity_lock:
+        for path in paths:
+            payload = _load_json(path, {})
+            if not isinstance(payload, dict):
+                payload = {}
 
-        previous_path = str(payload.get("last_access_path") or "").strip()
-        previous_method = str(payload.get("last_access_method") or "").strip().upper()
-        previous_at = _parse_iso_datetime(str(payload.get("last_accessed_at") or "").strip())
-        if (
-            now_dt is not None
-            and previous_at is not None
-            and previous_path == request_path
-            and previous_method == request_method
-            and (now_dt - previous_at).total_seconds() < 15
-        ):
-            if normalized_user_id and not str(payload.get("user_id") or "").strip():
-                payload["user_id"] = normalized_user_id
-            if normalized_email and not str(payload.get("user_email") or "").strip():
-                payload["user_email"] = normalized_email
+            previous_path = str(payload.get("last_access_path") or "").strip()
+            previous_method = str(payload.get("last_access_method") or "").strip().upper()
+            previous_at = _parse_iso_datetime(str(payload.get("last_accessed_at") or "").strip())
+            if (
+                now_dt is not None
+                and previous_at is not None
+                and previous_path == request_path
+                and previous_method == request_method
+                and (now_dt - previous_at).total_seconds() < 15
+            ):
+                if payload.get("user_id") == normalized_user_id and payload.get("user_email") == normalized_email:
+                    continue
+
+            payload.update(
+                {
+                    "user_id": normalized_user_id,
+                    "user_email": normalized_email,
+                    "last_accessed_at": accessed_at,
+                    "last_access_path": request_path,
+                    "last_access_method": request_method,
+                }
+            )
             _save_json(path, payload)
-            continue
-
-        payload.update(
-            {
-                "user_id": normalized_user_id,
-                "user_email": normalized_email,
-                "last_accessed_at": accessed_at,
-                "last_access_path": request_path,
-                "last_access_method": request_method,
-            }
-        )
-        _save_json(path, payload)
 
 
 def _collect_popup_admin_usage_rows() -> tuple[str, list[dict[str, Any]]]:
@@ -2756,7 +2771,7 @@ def _default_viewer_payload() -> dict[str, Any]:
         "has_layers": bool(layer_catalog),
         "layer_catalog": layer_catalog,
         "default_gray_map": False,
-        "meta_text": "KML 癰궰????곸뵠??Viewer????????됰뮸??덈뼄.",
+        "meta_text": "KML 파일을 불러오면 지도에 표시됩니다.",
     }
 
 
@@ -2927,9 +2942,9 @@ def _payapp_config() -> tuple[str, str, str, str]:
     api_url = str(os.getenv("PAYAPP_API_URL") or PAYAPP_API_URL).strip()
 
     if not userid or not linkkey or not linkval:
-        raise HTTPException(status_code=503, detail="PayApp ??쇱젟(PAYAPP_USERID/LINKKEY/LINKVAL)???袁⑥뵭??뤿???щ빍??")
+        raise HTTPException(status_code=503, detail="PayApp 설정을 확인해 주세요.")
     if not _is_http_url(api_url):
-        raise HTTPException(status_code=503, detail="PAYAPP_API_URL ?類ㅻ뻼????而?몴?? ??녿뮸??덈뼄.")
+        raise HTTPException(status_code=503, detail="결제 서버 주소가 올바르지 않습니다.")
 
     return userid, linkkey, linkval, api_url
 
@@ -3019,9 +3034,9 @@ def _payapp_request(payload: dict[str, str]) -> dict[str, str]:
             raw = response.read()
     except HTTPError as error:
         detail = _parse_urlencoded_bytes(error.read()).get("errorMessage", "").strip()
-        raise HTTPException(status_code=502, detail=detail or "PayApp ?遺욧퍕????쎈솭??됰뮸??덈뼄.") from error
+        raise HTTPException(status_code=502, detail=detail or "결제 요청이 거절되었습니다.") from error
     except URLError as error:
-        raise HTTPException(status_code=502, detail="PayApp ??뺤쒔???怨뚭퍙??? 筌륁궢六??щ빍??") from error
+        raise HTTPException(status_code=502, detail="결제 서버에 연결하지 못했습니다.") from error
 
     parsed = _parse_urlencoded_bytes(raw)
     state = str(parsed.get("state") or "").strip()
@@ -3031,7 +3046,7 @@ def _payapp_request(payload: dict[str, str]) -> dict[str, str]:
         if text and not parsed:
             parsed = {"raw": text}
     if str(payload.get("userid") or "").strip() and str(payload.get("userid")).strip() != userid:
-        raise HTTPException(status_code=500, detail="PayApp userid ?遺욧퍕揶쏅?????而?몴?? ??녿뮸??덈뼄.")
+        raise HTTPException(status_code=500, detail="결제 판매자 정보가 일치하지 않습니다.")
     return parsed
 
 
@@ -3131,28 +3146,29 @@ def _usage_month_count(user_id: str, month_key: str) -> int:
 
 
 def _increment_usage_month(user_id: str, month_key: str) -> int:
-    usage = _load_payment_usage(user_id)
-    if not isinstance(usage, dict):
-        usage = {}
-    monthly = usage.get("monthly")
-    if not isinstance(monthly, dict):
-        monthly = {}
-        usage["monthly"] = monthly
+    with _account_lock(user_id):
+        usage = _load_payment_usage(user_id)
+        if not isinstance(usage, dict):
+            usage = {}
+        monthly = usage.get("monthly")
+        if not isinstance(monthly, dict):
+            monthly = {}
+            usage["monthly"] = monthly
 
-    month_row = monthly.get(month_key)
-    if not isinstance(month_row, dict):
-        month_row = {"kml_conversions": 0, "updated_at": ""}
-        monthly[month_key] = month_row
-    try:
-        current_count = int(month_row.get("kml_conversions") or 0)
-    except (TypeError, ValueError):
-        current_count = 0
+        month_row = monthly.get(month_key)
+        if not isinstance(month_row, dict):
+            month_row = {"kml_conversions": 0, "updated_at": ""}
+            monthly[month_key] = month_row
+        try:
+            current_count = int(month_row.get("kml_conversions") or 0)
+        except (TypeError, ValueError):
+            current_count = 0
 
-    next_count = current_count + 1
-    month_row["kml_conversions"] = next_count
-    month_row["updated_at"] = _utc_now_iso()
-    _save_payment_usage(user_id, usage)
-    return next_count
+        next_count = current_count + 1
+        month_row["kml_conversions"] = next_count
+        month_row["updated_at"] = _utc_now_iso()
+        _save_payment_usage(user_id, usage)
+        return next_count
 
 
 def _current_month_key() -> str:
@@ -3177,7 +3193,7 @@ def _load_payment_order(order_id: str) -> dict[str, Any]:
 def _save_payment_order(order_data: dict[str, Any]) -> dict[str, Any]:
     order_id = _normalize_user_identity(str(order_data.get("order_id") or ""))
     if not order_id:
-        raise HTTPException(status_code=400, detail="野껉퀣??雅뚯눖揆甕곕뜇?뉐첎? ??而?몴?? ??녿뮸??덈뼄.")
+        raise HTTPException(status_code=400, detail="결제 주문 번호를 확인해 주세요.")
 
     now_iso = _utc_now_iso()
     next_payload = dict(order_data)
@@ -3286,45 +3302,49 @@ def _try_mark_legacy_from_admin_profile(record: dict[str, Any], user_id: str, us
         return False, False
 
 
+_billing_locks = [threading.RLock() for _ in range(256)]
+
+
 def _ensure_billing_record(user_id: str, user_email: str, created_at_hint: str = "") -> dict[str, Any]:
-    normalized_user_id = _normalize_user_identity(user_id)
-    if not normalized_user_id:
-        return _default_billing_record("", user_email)
+    with _billing_locks[hash(user_id) % len(_billing_locks)]:
+        normalized_user_id = _normalize_user_identity(user_id)
+        if not normalized_user_id:
+            return _default_billing_record("", user_email)
 
-    existing = _load_user_billing_record(normalized_user_id)
-    if existing:
-        changed = False
-        if user_email and _normalize_user_email(str(existing.get("user_email") or "")) != _normalize_user_email(user_email):
-            existing["user_email"] = _normalize_user_email(user_email)
-            changed = True
-        if _refresh_record_promo_state(existing):
-            changed = True
-        if not bool(existing.get("legacy_full_access")):
-            if _is_legacy_member(created_at_hint):
-                _mark_legacy_full_access(existing, "legacy_member_from_access_token")
+        existing = _load_user_billing_record(normalized_user_id)
+        if existing:
+            changed = False
+            if user_email and _normalize_user_email(str(existing.get("user_email") or "")) != _normalize_user_email(user_email):
+                existing["user_email"] = _normalize_user_email(user_email)
                 changed = True
-            elif _parse_iso_datetime(created_at_hint) is not None:
-                if not bool(existing.get("legacy_checked")):
-                    existing["legacy_checked"] = True
+            if _refresh_record_promo_state(existing):
+                changed = True
+            if not bool(existing.get("legacy_full_access")):
+                if _is_legacy_member(created_at_hint):
+                    _mark_legacy_full_access(existing, "legacy_member_from_access_token")
                     changed = True
-            elif not bool(existing.get("legacy_checked")):
-                checked, upgraded = _try_mark_legacy_from_admin_profile(existing, normalized_user_id, user_email)
-                if checked or upgraded:
-                    changed = True
-        if changed:
-            existing = _save_user_billing_record(existing)
-        return existing
+                elif _parse_iso_datetime(created_at_hint) is not None:
+                    if not bool(existing.get("legacy_checked")):
+                        existing["legacy_checked"] = True
+                        changed = True
+                elif not bool(existing.get("legacy_checked")):
+                    checked, upgraded = _try_mark_legacy_from_admin_profile(existing, normalized_user_id, user_email)
+                    if checked or upgraded:
+                        changed = True
+            if changed:
+                existing = _save_user_billing_record(existing)
+            return existing
 
-    next_record = _default_billing_record(normalized_user_id, user_email)
-    if _is_legacy_member(created_at_hint):
-        _mark_legacy_full_access(next_record, "legacy_member_from_access_token")
-    elif _parse_iso_datetime(created_at_hint) is not None:
-        next_record["legacy_checked"] = True
-    else:
-        _try_mark_legacy_from_admin_profile(next_record, normalized_user_id, user_email)
-    _refresh_record_promo_state(next_record)
+        next_record = _default_billing_record(normalized_user_id, user_email)
+        if _is_legacy_member(created_at_hint):
+            _mark_legacy_full_access(next_record, "legacy_member_from_access_token")
+        elif _parse_iso_datetime(created_at_hint) is not None:
+            next_record["legacy_checked"] = True
+        else:
+            _try_mark_legacy_from_admin_profile(next_record, normalized_user_id, user_email)
+        _refresh_record_promo_state(next_record)
 
-    return _save_user_billing_record(next_record)
+        return _save_user_billing_record(next_record)
 
 
 def _billing_status_for_user(user_id: str, user_email: str, created_at_hint: str = "") -> dict[str, Any]:
@@ -3622,9 +3642,9 @@ def _supabase_auth_config() -> tuple[str, str]:
     auth_key = service_role_key or anon_key
 
     if not supabase_url or not auth_key:
-        raise HTTPException(status_code=503, detail="??뺤쒔 Supabase ?紐꾩쵄 ??쇱젟???袁⑥뵭??뤿???щ빍??")
+        raise HTTPException(status_code=503, detail="인증 서버 설정이 필요합니다.")
     if not _is_http_url(supabase_url):
-        raise HTTPException(status_code=503, detail="SUPABASE_URL ?類ㅻ뻼????而?몴?? ??녿뮸??덈뼄.")
+        raise HTTPException(status_code=503, detail="인증 서버 주소를 확인해 주세요.")
 
     return supabase_url, auth_key
 
@@ -3634,9 +3654,9 @@ def _supabase_admin_config() -> tuple[str, str]:
     service_role_key = str(os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
 
     if not supabase_url or not service_role_key:
-        raise HTTPException(status_code=503, detail="??뺤쒔 Supabase ?온?귐딆쁽 ?紐꾩쵄 ??쇱젟???袁⑥뵭??뤿???щ빍??")
+        raise HTTPException(status_code=503, detail="회원 관리 서버 설정이 필요합니다.")
     if not _is_http_url(supabase_url):
-        raise HTTPException(status_code=503, detail="SUPABASE_URL ?類ㅻ뻼????而?몴?? ??녿뮸??덈뼄.")
+        raise HTTPException(status_code=503, detail="회원 관리 서버 주소를 확인해 주세요.")
 
     return supabase_url, service_role_key
 
@@ -3677,12 +3697,12 @@ def _supabase_request_json(method: str, url: str, service_role_key: str, payload
     except HTTPError as error:
         detail = _extract_supabase_error_message(error.read())
         if error.code in {401, 403}:
-            raise HTTPException(status_code=503, detail="??뺤쒔 Supabase ?온?귐딆쁽 ??? ??而?몴?? ??녿뮸??덈뼄.") from error
+            raise HTTPException(status_code=503, detail="회원 관리 권한 설정을 확인해 주세요.") from error
         if error.code == 429:
-            raise HTTPException(status_code=429, detail="?遺욧퍕??筌띾‘???덈뼄. ?醫롫뻻 ????쇰뻻 ??뺣즲??雅뚯눘苑??") from error
-        raise HTTPException(status_code=502, detail=detail or "Supabase ?紐꾩쵄 ?遺욧퍕????쎈솭??됰뮸??덈뼄.") from error
+            raise HTTPException(status_code=429, detail="요청이 많습니다. 잠시 후 다시 시도해 주세요.") from error
+        raise HTTPException(status_code=502, detail=detail or "회원 정보 요청에 실패했습니다.") from error
     except URLError as error:
-        raise HTTPException(status_code=502, detail="Supabase ?紐꾩쵄 ??뺤쒔???怨뚭퍙??? 筌륁궢六??щ빍??") from error
+        raise HTTPException(status_code=502, detail="회원 관리 서버에 연결하지 못했습니다.") from error
 
     if not raw:
         return {}
@@ -3733,9 +3753,9 @@ def _notam_supabase_config() -> tuple[str, str]:
     ).strip()
 
     if not supabase_url or not api_key:
-        raise HTTPException(status_code=503, detail="NOTAM Supabase ??쇱젟???袁⑥뵭??뤿???щ빍??")
+        raise HTTPException(status_code=503, detail="NOTAM 서버 설정이 필요합니다.")
     if not _is_http_url(supabase_url):
-        raise HTTPException(status_code=503, detail="NOTAM Supabase URL ?類ㅻ뻼????而?몴?? ??녿뮸??덈뼄.")
+        raise HTTPException(status_code=503, detail="NOTAM 서버 주소를 확인해 주세요.")
     return supabase_url, api_key
 
 
@@ -3749,9 +3769,9 @@ def _notam_snapshot_url() -> str:
         or ""
     ).strip()
     if not snapshot_url:
-        raise HTTPException(status_code=503, detail="NOTAM snapshot URL? ???? ?????.")
+        raise HTTPException(status_code=503, detail="NOTAM 데이터 주소가 없습니다.")
     if not _is_http_url(snapshot_url):
-        raise HTTPException(status_code=503, detail="NOTAM snapshot URL ??? ???? ????.")
+        raise HTTPException(status_code=503, detail="NOTAM 데이터 주소가 올바르지 않습니다.")
     return snapshot_url
 
 def _supabase_request_payload(method: str, url: str, api_key: str, payload: dict | None = None):
@@ -3770,14 +3790,14 @@ def _supabase_request_payload(method: str, url: str, api_key: str, payload: dict
     except HTTPError as error:
         detail = _extract_supabase_error_message(error.read())
         if error.code in {401, 403}:
-            raise HTTPException(status_code=503, detail="NOTAM Supabase API ??? ??而?몴?? ??녿뮸??덈뼄.") from error
+            raise HTTPException(status_code=503, detail="NOTAM 접근 권한을 확인해 주세요.") from error
         if error.code == 404:
-            raise HTTPException(status_code=404, detail=detail or "NOTAM ?怨쀬뵠?????뮞??筌≪뼚? 筌륁궢六??щ빍??") from error
+            raise HTTPException(status_code=404, detail=detail or "NOTAM 자료를 찾을 수 없습니다.") from error
         if error.code == 429:
-            raise HTTPException(status_code=429, detail="NOTAM ?遺욧퍕??筌띾‘???덈뼄. ?醫롫뻻 ????쇰뻻 ??뺣즲??雅뚯눘苑??") from error
-        raise HTTPException(status_code=502, detail=detail or "NOTAM Supabase ?遺욧퍕????쎈솭??됰뮸??덈뼄.") from error
+            raise HTTPException(status_code=429, detail="요청이 많습니다. 잠시 후 다시 시도해 주세요.") from error
+        raise HTTPException(status_code=502, detail=detail or "NOTAM 요청에 실패했습니다.") from error
     except URLError as error:
-        raise HTTPException(status_code=502, detail="NOTAM Supabase ??뺤쒔???怨뚭퍙??? 筌륁궢六??щ빍??") from error
+        raise HTTPException(status_code=502, detail="NOTAM 서버에 연결하지 못했습니다.") from error
 
     if not raw:
         return {}
@@ -3808,16 +3828,16 @@ def _notam_snapshot_request_payload(url: str):
             detail = error.read().decode("utf-8", errors="ignore").strip()
         except Exception:
             detail = ""
-        raise HTTPException(status_code=502, detail=detail or "NOTAM snapshot ??? ???? ?????.") from error
+        raise HTTPException(status_code=502, detail=detail or "NOTAM 자료를 불러오지 못했습니다.") from error
     except (URLError, TimeoutError) as error:
-        raise HTTPException(status_code=502, detail="NOTAM snapshot ??? ??????.") from error
+        raise HTTPException(status_code=502, detail="NOTAM 자료 서버에 연결하지 못했습니다.") from error
 
     if not raw:
         return []
     try:
         return json.loads(raw.decode("utf-8"))
     except Exception as error:
-        raise HTTPException(status_code=502, detail="NOTAM snapshot JSON ??? ??????.") from error
+        raise HTTPException(status_code=502, detail="NOTAM 자료 형식이 올바르지 않습니다.") from error
 
 def _normalize_notam_series(value: str | None, fallback_notam_id: str | None = None) -> str:
     raw = str(value or "").strip().upper()
@@ -3951,7 +3971,7 @@ def _fetch_notam_rows(supabase_url: str, api_key: str, bbox: tuple[float, float,
             return []
 
     if last_error is not None:
-        raise HTTPException(status_code=404, detail="NOTAM ???뵠??notam_scraper/notams)??筌≪뼚? 筌륁궢六??щ빍??")
+        raise HTTPException(status_code=404, detail="NOTAM 자료를 찾을 수 없습니다.")
     return []
 
 
@@ -3984,22 +4004,22 @@ def _supabase_user_from_access_token(access_token: str) -> tuple[str, str]:
     except HTTPError as error:
         detail = _extract_supabase_error_message(error.read())
         if error.code in {401, 403}:
-            raise HTTPException(status_code=401, detail=detail or "?紐꾩쵄 ?醫뤾쿃????而?몴?? ??녿뮸??덈뼄.") from error
-        raise HTTPException(status_code=502, detail=detail or "??????紐꾩쵄 ?類ㅼ뵥????쎈솭??됰뮸??덈뼄.") from error
+            raise HTTPException(status_code=401, detail=detail or "다시 로그인해 주세요.") from error
+        raise HTTPException(status_code=502, detail=detail or "인증 요청에 실패했습니다.") from error
     except URLError as error:
-        raise HTTPException(status_code=502, detail="Supabase ?紐꾩쵄 ??뺤쒔???怨뚭퍙??? 筌륁궢六??щ빍??") from error
+        raise HTTPException(status_code=502, detail="인증 서버에 연결하지 못했습니다.") from error
 
     try:
         payload = json.loads(raw.decode("utf-8"))
     except Exception:
-        raise HTTPException(status_code=502, detail="??????紐꾩쵄 ?臾먮뼗????곴퐤??? 筌륁궢六??щ빍??")
+        raise HTTPException(status_code=502, detail="인증 응답을 읽을 수 없습니다.")
     if not isinstance(payload, dict):
-        raise HTTPException(status_code=502, detail="??????紐꾩쵄 ?臾먮뼗 ?類ㅻ뻼????而?몴?? ??녿뮸??덈뼄.")
+        raise HTTPException(status_code=502, detail="인증 응답 형식이 올바르지 않습니다.")
 
     user_id = _normalize_user_identity(str(payload.get("id") or ""))
     user_email = _normalize_user_email(str(payload.get("email") or ""))
     if not user_id:
-        raise HTTPException(status_code=401, detail="?醫륁뒞??嚥≪뮄????紐꾨???袁⑤뻸??덈뼄.")
+        raise HTTPException(status_code=401, detail="로그인 정보를 확인할 수 없습니다.")
     return user_id, user_email
 
 
@@ -4039,34 +4059,10 @@ def _request_identity_with_created_at(
         _record_user_activity(request, user_id, user_email)
         return user_id, user_email, created_at
 
-    if required and require_token:
-        raise HTTPException(status_code=401, detail="?筌뤾쑴理???ルㅎ荑???熬곣뫗???紐껊퉵?? ???곕뻣 ?β돦裕??筌뤿굝???낅슣?섋땻??")
+    if required or require_token or request.headers.get("authorization"):
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
 
-    user_id, user_email = _request_user_identity(request, required=required)
-    if user_id or user_email:
-        _record_user_activity(request, user_id, user_email)
-    return user_id, user_email, ""
-
-
-def _request_user_identity(request: Request, *, required: bool = False) -> tuple[str, str]:
-    user_id = _normalize_user_identity(request.headers.get("X-DOO-USER-ID"))
-    user_email = _normalize_user_email(request.headers.get("X-DOO-USER-EMAIL"))
-    if required and not user_id and not user_email:
-        raise HTTPException(status_code=401, detail="login required")
-    return user_id, user_email
-
-
-def _request_verified_identity(request: Request, *, required: bool = False) -> tuple[str, str]:
-    token = _extract_bearer_token(request)
-    if token:
-        return _supabase_user_from_access_token(token)
-
-    user_id, user_email = _request_user_identity(request, required=False)
-    if required and not user_id and not user_email:
-        raise HTTPException(status_code=401, detail="login required")
-    if required:
-        raise HTTPException(status_code=401, detail="?紐꾩쵄 ?醫뤾쿃???袁⑹뒄??몃빍?? ??쇰뻻 嚥≪뮄??紐낅퉸 雅뚯눘苑??")
-    return user_id, user_email
+    return "", "", ""
 
 
 def _job_history_entry(job: dict) -> dict:
@@ -4155,7 +4151,8 @@ def _load_user_history(
     access_token: str = "",
 ) -> list[dict]:
     status = billing_status or _billing_status_for_user(user_id, user_email)
-    deleted_job_ids = _purge_expired_history_for_user(user_id, user_email, status, access_token=access_token)
+    with _account_lock(user_id):
+        deleted_job_ids = _purge_expired_history_for_user(user_id, user_email, status, access_token=access_token)
     if deleted_job_ids:
         status = _billing_status_for_user(user_id, user_email)
     history_paths = _history_paths_for_identity(user_id, user_email)
@@ -4199,7 +4196,7 @@ def _job_matches_identity(job: dict, user_id: str, user_email: str) -> bool:
     owner_email = _normalize_user_email(str(job.get("user_email") or ""))
     matches_id = bool(normalized_user_id) and owner_id == normalized_user_id
     matches_email = bool(normalized_email) and bool(owner_email) and owner_email == normalized_email
-    return bool(matches_id or matches_email)
+    return matches_id if owner_id else matches_email
 
 
 def _job_payload_supabase_meta_rows_for_identity(
@@ -4233,11 +4230,7 @@ def _job_payload_supabase_meta_rows_for_identity(
         ),
         ("limit", "5000"),
     ]
-    if normalized_user_id and normalized_email:
-        encoded_user_id = quote(normalized_user_id, safe="-_.")
-        encoded_email = quote(normalized_email, safe="@-_.")
-        query_items.append(("or", f"(user_id.eq.{encoded_user_id},user_email.eq.{encoded_email})"))
-    elif normalized_user_id:
+    if normalized_user_id:
         query_items.append(("user_id", f"eq.{quote(normalized_user_id, safe='-_.')}"))
     else:
         query_items.append(("user_email", f"eq.{quote(normalized_email, safe='@-_.')}"))
@@ -4510,11 +4503,7 @@ def _viewer_state_rows_for_identity(
         return []
 
     query_items: list[tuple[str, str]] = [("select", "storage_key,job_id,source_hash"), ("limit", "5000")]
-    if normalized_user_id and normalized_email:
-        encoded_user_id = quote(normalized_user_id, safe="-_.")
-        encoded_email = quote(normalized_email, safe="@-_.")
-        query_items.append(("or", f"(user_id.eq.{encoded_user_id},user_email.eq.{encoded_email})"))
-    elif normalized_user_id:
+    if normalized_user_id:
         query_items.append(("user_id", f"eq.{quote(normalized_user_id, safe='-_.')}"))
     else:
         query_items.append(("user_email", f"eq.{quote(normalized_email, safe='@-_.')}"))
@@ -4746,14 +4735,14 @@ def _purge_expired_history_for_user(
     if not normalized_user_id:
         return []
 
-    owned_jobs = _collect_owned_jobs(normalized_user_id, normalized_user_email, access_token=access_token)
-    if not owned_jobs:
-        return []
-
     now = datetime.now(timezone.utc)
     base_plan_code = _normalize_plan_code(str(billing_status.get("base_plan_code") or ""), fallback=DEFAULT_PLAN_CODE)
     history_grace_active = bool(billing_status.get("history_grace_active"))
     history_grace_expires_at = _parse_iso_datetime(str(billing_status.get("history_grace_expires_at") or ""))
+    expired_grace = not history_grace_active and history_grace_expires_at is not None and history_grace_expires_at <= now
+    if base_plan_code != LEGACY_PLAN_CODE and not expired_grace:
+        return []
+    owned_jobs = _collect_owned_jobs(normalized_user_id, normalized_user_email, access_token=access_token)
     targets: list[dict] = []
 
     if base_plan_code == LEGACY_PLAN_CODE:
@@ -4762,11 +4751,7 @@ def _purge_expired_history_for_user(
             uploaded_at = _parse_iso_datetime(str(job.get("uploaded_at") or ""))
             if uploaded_at is not None and uploaded_at < cutoff:
                 targets.append(job)
-    elif (
-        not history_grace_active
-        and history_grace_expires_at is not None
-        and history_grace_expires_at <= now
-    ):
+    elif expired_grace:
         targets = list(owned_jobs)
 
     if not targets:
@@ -4954,7 +4939,7 @@ def update_popup_notice(payload: PopupNoticeUpdatePayload):
 
 
 @app.post("/api/convert")
-async def convert_kml(request: Request, payload: ClientConvertPayload):
+def convert_kml(request: Request, payload: ClientConvertPayload):
     project_name = Path(payload.project_name or payload.filename or "upload").stem
     mode = payload.mode
     results = payload.results if isinstance(payload.results, list) else []
@@ -4962,7 +4947,7 @@ async def convert_kml(request: Request, payload: ClientConvertPayload):
     map_payload = payload.map_payload if isinstance(payload.map_payload, dict) else {}
 
     if mode == "linestring" and not results:
-        raise HTTPException(status_code=400, detail="Converted results are empty.")
+        raise HTTPException(status_code=400, detail="변환 결과가 없습니다.")
 
     if not map_payload or map_payload.get("mode") != mode:
         map_payload = build_web_map_payload(results, project_name, mode, _build_map_layer_catalog())
@@ -4982,7 +4967,7 @@ async def convert_kml(request: Request, payload: ClientConvertPayload):
         map_payload.setdefault("default_gray_map", False)
 
     if not text_output:
-        text_output = POLYGON_ONLY_MESSAGE if mode == "polygon" else "No formatted text was provided."
+        text_output = POLYGON_ONLY_MESSAGE if mode == "polygon" else "변환된 텍스트가 없습니다."
 
     if mode == "polygon":
         polygons = map_payload.get("polygons", [])
@@ -4994,92 +4979,102 @@ async def convert_kml(request: Request, payload: ClientConvertPayload):
     base_url = _external_base_url(request)
     access_token = _extract_bearer_token(request)
     user_id, user_email, created_at_hint = _request_identity_with_created_at(request, required=False)
-    billing_status = _billing_status_for_user(user_id, user_email, created_at_hint=created_at_hint)
+    with _account_lock(user_id) if user_id else nullcontext():
+        usage_month = _current_month_key()
+        billing_status = _billing_status_for_user(user_id, user_email, created_at_hint=created_at_hint)
 
-    if user_id and billing_status.get("billing_enabled"):
-        file_size_limit_mb = int(billing_status.get("file_size_limit_mb") or 0)
-        file_size_limit_bytes = file_size_limit_mb * 1024 * 1024 if file_size_limit_mb > 0 else 0
-        source_file_bytes = max(int(payload.source_file_bytes or 0), 0)
-        if file_size_limit_bytes > 0 and source_file_bytes > file_size_limit_bytes:
-            raise HTTPException(
-                status_code=413,
-                detail=f"?袁⑹삺 ???삏?????뵬 ??몄쎗 ??뺣즲({file_size_limit_mb}MB)???λ뜃???됰뮸??덈뼄.",
-            )
+        if user_id and billing_status.get("billing_enabled"):
+            file_size_limit_mb = int(billing_status.get("file_size_limit_mb") or 0)
+            file_size_limit_bytes = file_size_limit_mb * 1024 * 1024 if file_size_limit_mb > 0 else 0
+            source_file_bytes = max(int(payload.source_file_bytes or 0), 0)
+            if file_size_limit_bytes > 0 and source_file_bytes > file_size_limit_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"파일 용량이 현재 요금제 한도({file_size_limit_mb}MB)를 초과합니다.",
+                )
 
-        monthly_limit = int(billing_status.get("monthly_kml_limit") or 0)
-        monthly_used = int(billing_status.get("monthly_kml_used") or 0)
-        if monthly_limit > 0 and monthly_used >= monthly_limit:
-            raise HTTPException(
-                status_code=402,
-                detail=f"??苡???KML 癰궰????뺣즲({monthly_limit}????筌뤴뫀紐??????됰뮸??덈뼄.",
-            )
+            monthly_limit = int(billing_status.get("monthly_kml_limit") or 0)
+            monthly_used = int(billing_status.get("monthly_kml_used") or 0)
+            if monthly_limit > 0 and monthly_used >= monthly_limit:
+                raise HTTPException(
+                    status_code=402,
+                    detail=f"월간 KML 변환 한도({monthly_limit}회)에 도달했습니다.",
+                )
 
-    source_hash = _normalize_source_hash(payload.source_hash)
-    shared_viewer_state = _sanitize_shared_viewer_state(payload.shared_viewer_state)
-    job_data = {
-        "job_id": job_id,
-        "filename": payload.filename,
-        "project_name": project_name,
-        "mode": mode,
-        "result_count": result_count,
-        "text_output": text_output,
-        "map_payload": map_payload,
-        "results": results,
-        "created_at": _utc_now_iso(),
-        "user_id": user_id,
-        "user_email": user_email,
-        "source_file_bytes": int(payload.source_file_bytes or 0),
-        "source_hash": source_hash,
-    }
-    if shared_viewer_state:
-        job_data["shared_viewer_state"] = shared_viewer_state
-        try:
-            for path in _viewer_state_paths_for_job(job_data):
-                _save_json(path, shared_viewer_state)
-            _viewer_state_supabase_upsert(job_data, shared_viewer_state, access_token=access_token)
-        except Exception:
-            # 공유 복원 본체(작업 데이터 저장)를 막지 않기 위해 viewer-state 동기화 오류는 무시한다.
-            pass
-    payload_bucket, payload_path = _job_payload_supabase_store(job_data, access_token=access_token)
-    if payload_bucket and payload_path:
-        job_data["payload_bucket"] = payload_bucket
-        job_data["payload_path"] = payload_path
-    _save_json(_job_path(job_id), job_data)
-    _record_user_history(
-        job_data,
-        billing_status=billing_status,
-        access_token=access_token,
-    )
-    if user_id and billing_status.get("billing_enabled") and int(billing_status.get("monthly_kml_limit") or 0) > 0:
-        _increment_usage_month(user_id, _current_month_key())
+        source_hash = _normalize_source_hash(payload.source_hash)
+        shared_viewer_state = _sanitize_shared_viewer_state(payload.shared_viewer_state)
+        job_data = {
+            "job_id": job_id,
+            "filename": payload.filename,
+            "project_name": project_name,
+            "mode": mode,
+            "result_count": result_count,
+            "text_output": text_output,
+            "map_payload": map_payload,
+            "results": results,
+            "created_at": _utc_now_iso(),
+            "user_id": user_id,
+            "user_email": user_email,
+            "source_file_bytes": int(payload.source_file_bytes or 0),
+            "source_hash": source_hash,
+        }
+        if shared_viewer_state:
+            job_data["shared_viewer_state"] = shared_viewer_state
+            try:
+                for path in _viewer_state_paths_for_job(job_data):
+                    _save_json(path, shared_viewer_state)
+                _viewer_state_supabase_upsert(job_data, shared_viewer_state, access_token=access_token)
+            except Exception:
+                # 공유 복원 본체(작업 데이터 저장)를 막지 않기 위해 viewer-state 동기화 오류는 무시한다.
+                pass
+        payload_bucket, payload_path = _job_payload_supabase_store(job_data, access_token=access_token)
+        if payload_bucket and payload_path:
+            job_data["payload_bucket"] = payload_bucket
+            job_data["payload_path"] = payload_path
+        _save_json(_job_path(job_id), job_data)
+        _record_user_history(
+            job_data,
+            billing_status=billing_status,
+            access_token=access_token,
+        )
+        if user_id and billing_status.get("billing_enabled") and int(billing_status.get("monthly_kml_limit") or 0) > 0:
+            _increment_usage_month(user_id, usage_month)
 
-    return _job_response(job_data, base_url)
+        return _job_response(job_data, base_url)
 
 
 @app.post("/api/auth/password-reset/request")
-async def request_password_reset(payload: PasswordResetRequest):
+def request_password_reset(payload: PasswordResetRequest):
     email = _normalize_user_email(payload.email).lower()
     if not email or not EMAIL_PATTERN.match(email):
-        raise HTTPException(status_code=400, detail="?醫륁뒞????李??깆뱽 ??낆젾??雅뚯눘苑??")
+        raise HTTPException(status_code=400, detail="이메일 주소를 확인해 주세요.")
 
     redirect_to = str(payload.redirect_to or "").strip()
     if redirect_to and not _is_http_url(redirect_to):
-        raise HTTPException(status_code=400, detail="redirect_to URL ?類ㅻ뻼????而?몴?? ??녿뮸??덈뼄.")
+        raise HTTPException(status_code=400, detail="재설정 페이지 주소를 확인해 주세요.")
 
     supabase_url, service_role_key = _supabase_admin_config()
     if not _supabase_user_exists(supabase_url, service_role_key, email):
-        raise HTTPException(status_code=404, detail="揶쎛??낅┷筌왖 ??? ??李??깆뿯??덈뼄.")
+        raise HTTPException(status_code=404, detail="가입된 이메일을 찾을 수 없습니다.")
 
     _send_supabase_password_reset(supabase_url, service_role_key, email, redirect_to or None)
     return {"ok": True}
 
 
+def _download_job(job_id: str, request: Request):
+    user_id, email, _ = _request_identity_with_created_at(request, required=True)
+    job = _load_job(job_id, access_token=_extract_bearer_token(request))
+    if not _job_matches_identity(job, user_id, email):
+        raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+    return job
+
+
 @app.get("/api/download/{job_id}/txt")
-def download_txt(job_id: str):
-    job = _load_job(job_id)
+def download_txt(job_id: str, request: Request):
+    job = _download_job(job_id, request)
     billing_status = _job_owner_billing_status(job)
     if not _has_feature_access(billing_status, "text_download"):
-        raise HTTPException(status_code=402, detail="?袁⑹삺 ???삏?癒?퐣????용뮞????쇱뒲嚥≪뮆諭띄몴??????????곷뮸??덈뼄.")
+        raise HTTPException(status_code=402, detail="현재 요금제에서는 텍스트 다운로드를 사용할 수 없습니다.")
     content = (job.get("text_output") or "").encode("utf-8-sig")
     filename = _download_filename(job, ".txt")
     headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename, safe='')}"}
@@ -5087,11 +5082,11 @@ def download_txt(job_id: str):
 
 
 @app.get("/api/download/{job_id}/xlsx")
-def download_xlsx(job_id: str):
-    job = _load_job(job_id)
+def download_xlsx(job_id: str, request: Request):
+    job = _download_job(job_id, request)
     billing_status = _job_owner_billing_status(job)
     if not _has_feature_access(billing_status, "excel_download"):
-        raise HTTPException(status_code=402, detail="?袁⑹삺 ???삏?癒?퐣???臾? ??쇱뒲嚥≪뮆諭띄몴??????????곷뮸??덈뼄.")
+        raise HTTPException(status_code=402, detail="현재 요금제에서는 엑셀 다운로드를 사용할 수 없습니다.")
 
     with NamedTemporaryFile(delete=False, suffix=".xlsx") as temp_file:
         temp_path = Path(temp_file.name)
@@ -5126,8 +5121,8 @@ def get_default_viewer(request: Request):
     payload = _default_viewer_payload()
     payload["api_base_url"] = _external_base_url(request)
     payload["frontend_base_url"] = _frontend_base_url()
-    viewer_user_id = _normalize_user_identity(str(request.query_params.get("user_id") or ""))
-    viewer_user_email = _normalize_user_email(str(request.query_params.get("user_email") or ""))
+    viewer_user_id, viewer_user_email, _ = _request_identity_with_created_at(request)
+
     payload["viewer_billing"] = _viewer_billing_payload(
         _billing_status_for_user(viewer_user_id, viewer_user_email)
     )
@@ -5207,18 +5202,19 @@ def get_home_state(request: Request):
 
 
 @app.post("/api/home-state")
-async def save_home_state(request: Request):
+def save_home_state(request: Request, payload: dict):
     access_token = _extract_bearer_token(request)
     user_id, user_email, created_at_hint = _request_identity_with_created_at(request, required=True)
     billing_status = _billing_status_for_user(user_id, user_email, created_at_hint=created_at_hint)
     if not _has_feature_access(billing_status, "viewer_state"):
         return JSONResponse({"ok": False, "saved": False, "reason": "plan_restricted"})
-    payload = await request.json()
+
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="home state payload must be object")
-    for path in _home_state_paths(user_id, user_email):
-        _save_json(path, payload)
-    _home_state_supabase_upsert(user_id, user_email, payload, access_token=access_token)
+    with _account_lock(user_id):
+        for path in _home_state_paths(user_id, user_email):
+            _save_json(path, payload)
+        _home_state_supabase_upsert(user_id, user_email, payload, access_token=access_token)
     return {"ok": True}
 
 
@@ -5231,56 +5227,58 @@ def get_user_bookmark(request: Request):
 
 
 @app.post("/api/bookmark")
-async def save_user_bookmark(request: Request):
+def save_user_bookmark(request: Request, payload: dict):
     user_id, _user_email, _ = _request_identity_with_created_at(request, required=True)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="login required")
-    payload = await request.json()
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="bookmark payload must be object")
+    with _account_lock(user_id):
+        if not user_id:
+            raise HTTPException(status_code=401, detail="login required")
 
-    bookmark_id = str(payload.get("id") or "").strip()[:64]
-    bookmark_url = str(payload.get("bookmark_url") or "").strip()
-    image_data_url = str(payload.get("image_data_url") or "").strip()
-    if not _is_http_url(bookmark_url):
-        raise HTTPException(status_code=400, detail="링크 주소는 http 또는 https 형식이어야 합니다.")
-    candidate = _sanitize_bookmark_item(
-        {
-            "id": bookmark_id,
-            "bookmark_url": bookmark_url,
-            "image_data_url": image_data_url,
-            "updated_at": _utc_now_iso(),
-        }
-    )
-    if not candidate:
-        raise HTTPException(status_code=400, detail="북마크 정보를 저장하지 못했습니다.")
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="bookmark payload must be object")
 
-    store = _load_bookmark_store(user_id)
-    items = list(store.get("items") or [])
-    existing_index = next((index for index, item in enumerate(items) if str(item.get("id") or "") == candidate["id"]), -1)
-    if existing_index >= 0:
-        items[existing_index] = candidate
-    else:
-        if len(items) >= BOOKMARK_MAX_ITEMS:
-            raise HTTPException(status_code=400, detail=f"북마크는 최대 {BOOKMARK_MAX_ITEMS}개까지 저장할 수 있습니다.")
-        items.append(candidate)
+        bookmark_id = str(payload.get("id") or "").strip()[:64]
+        bookmark_url = str(payload.get("bookmark_url") or "").strip()
+        image_data_url = str(payload.get("image_data_url") or "").strip()
+        if not _is_http_url(bookmark_url):
+            raise HTTPException(status_code=400, detail="링크 주소는 http 또는 https 형식이어야 합니다.")
+        candidate = _sanitize_bookmark_item(
+            {
+                "id": bookmark_id,
+                "bookmark_url": bookmark_url,
+                "image_data_url": image_data_url,
+                "updated_at": _utc_now_iso(),
+            }
+        )
+        if not candidate:
+            raise HTTPException(status_code=400, detail="북마크 정보를 저장하지 못했습니다.")
 
-    store = _save_bookmark_store(user_id, items)
-    return JSONResponse({"ok": True, "item": candidate, **store})
+        store = _load_bookmark_store(user_id)
+        items = list(store.get("items") or [])
+        existing_index = next((index for index, item in enumerate(items) if str(item.get("id") or "") == candidate["id"]), -1)
+        if existing_index >= 0:
+            items[existing_index] = candidate
+        else:
+            if len(items) >= BOOKMARK_MAX_ITEMS:
+                raise HTTPException(status_code=400, detail=f"북마크는 최대 {BOOKMARK_MAX_ITEMS}개까지 저장할 수 있습니다.")
+            items.append(candidate)
+
+        store = _save_bookmark_store(user_id, items)
+        return JSONResponse({"ok": True, "item": candidate, **store})
 
 
 @app.delete("/api/bookmark/{bookmark_id}")
 def delete_user_bookmark(bookmark_id: str, request: Request):
     user_id, _user_email, _ = _request_identity_with_created_at(request, required=True)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="login required")
-    normalized_bookmark_id = str(bookmark_id or "").strip()
-    if not normalized_bookmark_id:
-        raise HTTPException(status_code=400, detail="bookmark id is required")
-    store = _load_bookmark_store(user_id)
-    items = [item for item in list(store.get("items") or []) if str(item.get("id") or "") != normalized_bookmark_id]
-    store = _save_bookmark_store(user_id, items)
-    return JSONResponse({"ok": True, **store})
+    with _account_lock(user_id):
+        if not user_id:
+            raise HTTPException(status_code=401, detail="login required")
+        normalized_bookmark_id = str(bookmark_id or "").strip()
+        if not normalized_bookmark_id:
+            raise HTTPException(status_code=400, detail="bookmark id is required")
+        store = _load_bookmark_store(user_id)
+        items = [item for item in list(store.get("items") or []) if str(item.get("id") or "") != normalized_bookmark_id]
+        store = _save_bookmark_store(user_id, items)
+        return JSONResponse({"ok": True, **store})
 
 
 @app.get("/api/viewer/{job_id}/viewer-state")
@@ -5289,8 +5287,10 @@ def get_viewer_state(job_id: str, request: Request):
     user_id, user_email, _ = _request_identity_with_created_at(request, required=False)
     job = _load_job(job_id, access_token=access_token)
     embedded_state = _sanitize_shared_viewer_state(job.get("shared_viewer_state"))
+    if not _job_matches_identity(job, user_id, user_email):
+        return JSONResponse(embedded_state)
     export_requested = str(request.query_params.get("export") or "").lower() in {"1", "true", "yes", "on"}
-    if export_requested and _job_matches_identity(job, user_id, user_email):
+    if export_requested:
         remote_state = _viewer_state_supabase_fetch(job, access_token=access_token)
         if isinstance(remote_state, dict):
             return JSONResponse(remote_state)
@@ -5313,19 +5313,24 @@ def get_viewer_state(job_id: str, request: Request):
 
 
 @app.post("/api/viewer/{job_id}/viewer-state")
-async def save_viewer_state(job_id: str, request: Request):
+def save_viewer_state(job_id: str, request: Request, payload: dict):
     access_token = _extract_bearer_token(request)
-    _request_identity_with_created_at(request, required=False)
+    user_id, user_email, _ = _request_identity_with_created_at(request, required=True)
     job = _load_job(job_id, access_token=access_token)
+    if not _job_matches_identity(job, user_id, user_email):
+        raise HTTPException(status_code=403, detail="본인의 지도만 수정할 수 있습니다.")
     billing_status = _job_owner_billing_status(job)
     if not _has_feature_access(billing_status, "viewer_state"):
         return JSONResponse({"ok": False, "saved": False, "reason": "plan_restricted"})
-    payload = await request.json()
+
     if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="viewer state??揶쏆빘猿??鍮???몃빍??")
-    for path in _viewer_state_paths_for_job(job):
-        _save_json(path, payload)
-    _viewer_state_supabase_upsert(job, payload, access_token=access_token)
+        raise HTTPException(status_code=400, detail="지도 설정 형식이 올바르지 않습니다.")
+    with _account_lock(user_id):
+        for path in _viewer_state_paths_for_job(job):
+            _save_json(path, payload)
+        synced = _viewer_state_supabase_upsert(job, payload, access_token=access_token)
+        if not synced and _viewer_state_supabase_config() is not None:
+            return {"ok": True, "saved": True, "sync_pending": True}
     return {"ok": True}
 
 
@@ -5349,7 +5354,7 @@ def get_notam_overlay(request: Request):
     try:
         requested_limit = int(request.query_params.get("limit", str(NOTAM_DEFAULT_LIMIT)))
     except ValueError as error:
-        raise HTTPException(status_code=400, detail="limit 揶쏅?????而?몴?? ??녿뮸??덈뼄.") from error
+        raise HTTPException(status_code=400, detail="조회 건수는 정수로 입력해 주세요.") from error
     limit = max(1, min(requested_limit, NOTAM_MAX_LIMIT))
 
     source_name = "snapshot"
@@ -5428,39 +5433,40 @@ def get_history(request: Request):
 def delete_history_all(request: Request):
     user_id, user_email, created_at_hint = _request_identity_with_created_at(request, required=True)
     access_token = _extract_bearer_token(request)
-    owned_jobs = _collect_owned_jobs(user_id, user_email, access_token=access_token)
-    deleted_job_ids = [str(job.get("job_id") or "").strip() for job in owned_jobs]
-    deleted_job_ids = [job_id for job_id in deleted_job_ids if job_id]
+    with _account_lock(user_id):
+        owned_jobs = _collect_owned_jobs(user_id, user_email, access_token=access_token)
+        deleted_job_ids = [str(job.get("job_id") or "").strip() for job in owned_jobs]
+        deleted_job_ids = [job_id for job_id in deleted_job_ids if job_id]
 
-    _delete_owned_jobs(owned_jobs, access_token=access_token)
-    _delete_viewer_state_refs_for_identity(user_id, user_email, access_token=access_token)
-    local_deleted_count = _clear_user_history_items(user_id, user_email)
-    supabase_deleted_count = _history_supabase_delete_all(user_id, user_email, access_token=access_token)
-    _delete_home_state_refs(user_id, user_email, access_token=access_token)
-    if local_deleted_count <= 0 and supabase_deleted_count <= 0:
-        local_deleted_count = len(deleted_job_ids)
+        _delete_owned_jobs(owned_jobs, access_token=access_token)
+        _delete_viewer_state_refs_for_identity(user_id, user_email, access_token=access_token)
+        local_deleted_count = _clear_user_history_items(user_id, user_email)
+        supabase_deleted_count = _history_supabase_delete_all(user_id, user_email, access_token=access_token)
+        _delete_home_state_refs(user_id, user_email, access_token=access_token)
+        if local_deleted_count <= 0 and supabase_deleted_count <= 0:
+            local_deleted_count = len(deleted_job_ids)
 
-    return JSONResponse(
-        {
-            "ok": True,
-            "deleted_count": max(local_deleted_count, supabase_deleted_count),
-            "deleted_job_ids": deleted_job_ids,
-        }
-    )
+        return JSONResponse(
+            {
+                "ok": True,
+                "deleted_count": max(local_deleted_count, supabase_deleted_count),
+                "deleted_job_ids": deleted_job_ids,
+            }
+        )
 
 
 @app.get("/api/history/{job_id}")
 def get_history_item(job_id: str, request: Request):
     user_id, user_email, _ = _request_identity_with_created_at(request, required=True)
     job = _load_job(job_id, access_token=_extract_bearer_token(request))
-    owner_id = _normalize_user_identity(str(job.get("user_id") or ""))
-    owner_email = _normalize_user_email(str(job.get("user_email") or ""))
-    request_email = _normalize_user_email(user_email)
 
-    matches_id = bool(user_id) and owner_id == user_id
-    matches_email = bool(request_email) and bool(owner_email) and owner_email == request_email
-    if not (matches_id or matches_email):
-        raise HTTPException(status_code=404, detail="history item not found")
+
+
+
+
+
+    if not _job_matches_identity(job, user_id, user_email):
+        raise HTTPException(status_code=404, detail="작업 내역을 찾을 수 없습니다.")
     return JSONResponse(_job_response(job, _external_base_url(request)))
 
 
@@ -5468,60 +5474,61 @@ def get_history_item(job_id: str, request: Request):
 def delete_history_item(job_id: str, request: Request):
     user_id, user_email, created_at_hint = _request_identity_with_created_at(request, required=True)
     access_token = _extract_bearer_token(request)
-    status = _billing_status_for_user(user_id, user_email, created_at_hint=created_at_hint)
-    items = _load_user_history(user_id, user_email, billing_status=status, access_token=access_token)
+    with _account_lock(user_id):
+        status = _billing_status_for_user(user_id, user_email, created_at_hint=created_at_hint)
+        items = _load_user_history(user_id, user_email, billing_status=status, access_token=access_token)
 
-    target_job_id = str(job_id or "").strip()
-    if not target_job_id:
-        raise HTTPException(status_code=400, detail="job_id is required")
+        target_job_id = str(job_id or "").strip()
+        if not target_job_id:
+            raise HTTPException(status_code=400, detail="job_id is required")
 
-    if not any(str(item.get("job_id") or "").strip() == target_job_id for item in items):
-        raise HTTPException(status_code=404, detail="history item not found")
+        if not any(str(item.get("job_id") or "").strip() == target_job_id for item in items):
+            raise HTTPException(status_code=404, detail="작업 내역을 찾을 수 없습니다.")
 
-    target_job = _load_job(target_job_id, access_token=access_token)
-    if not _job_matches_identity(target_job, user_id, user_email):
-        raise HTTPException(status_code=404, detail="history item not found")
+        target_job = _load_job(target_job_id, access_token=access_token)
+        if not _job_matches_identity(target_job, user_id, user_email):
+            raise HTTPException(status_code=404, detail="작업 내역을 찾을 수 없습니다.")
 
-    source_hash = _normalize_source_hash(str(target_job.get("source_hash") or ""))
-    has_other_same_source = False
-    if source_hash:
-        for item in items:
-            if str(item.get("job_id") or "").strip() == target_job_id:
-                continue
-            if _normalize_source_hash(str(item.get("source_hash") or "")) == source_hash:
-                has_other_same_source = True
-                break
+        source_hash = _normalize_source_hash(str(target_job.get("source_hash") or ""))
+        has_other_same_source = False
+        if source_hash:
+            for item in items:
+                if str(item.get("job_id") or "").strip() == target_job_id:
+                    continue
+                if _normalize_source_hash(str(item.get("source_hash") or "")) == source_hash:
+                    has_other_same_source = True
+                    break
 
-    deleted_job_ids = _delete_owned_jobs([target_job], access_token=access_token)
-    deleted_job_ids = [job_id for job_id in deleted_job_ids if job_id]
-    if not deleted_job_ids:
-        deleted_job_ids = [target_job_id]
-    if source_hash and not has_other_same_source:
-        _delete_viewer_state_refs_for_identity(
-            user_id,
-            user_email,
-            source_hash=source_hash,
-            access_token=access_token,
+        deleted_job_ids = _delete_owned_jobs([target_job], access_token=access_token)
+        deleted_job_ids = [job_id for job_id in deleted_job_ids if job_id]
+        if not deleted_job_ids:
+            deleted_job_ids = [target_job_id]
+        if source_hash and not has_other_same_source:
+            _delete_viewer_state_refs_for_identity(
+                user_id,
+                user_email,
+                source_hash=source_hash,
+                access_token=access_token,
+            )
+
+        removed_local = False
+        removed_supabase = False
+        for deleted_job_id in deleted_job_ids:
+            removed_local = _remove_user_history_item(user_id, user_email, deleted_job_id) or removed_local
+            removed_supabase = (
+                _history_supabase_delete(user_id, user_email, deleted_job_id, access_token=access_token) or removed_supabase
+            )
+        _prune_home_state_refs(user_id, user_email, deleted_job_ids, access_token=access_token)
+        return JSONResponse(
+            {
+                "ok": True,
+                "deleted": bool(removed_local or removed_supabase or deleted_job_ids),
+                "job_id": target_job_id,
+                "deleted_count": len(deleted_job_ids),
+                "deleted_job_ids": deleted_job_ids,
+                "source_hash": source_hash,
+            }
         )
-
-    removed_local = False
-    removed_supabase = False
-    for deleted_job_id in deleted_job_ids:
-        removed_local = _remove_user_history_item(user_id, user_email, deleted_job_id) or removed_local
-        removed_supabase = (
-            _history_supabase_delete(user_id, user_email, deleted_job_id, access_token=access_token) or removed_supabase
-        )
-    _prune_home_state_refs(user_id, user_email, deleted_job_ids, access_token=access_token)
-    return JSONResponse(
-        {
-            "ok": True,
-            "deleted": bool(removed_local or removed_supabase or deleted_job_ids),
-            "job_id": target_job_id,
-            "deleted_count": len(deleted_job_ids),
-            "deleted_job_ids": deleted_job_ids,
-            "source_hash": source_hash,
-        }
-    )
 
 
 @app.get("/api/billing/plans")
@@ -5532,8 +5539,8 @@ def get_billing_plans():
             "billing_enabled": _billing_enabled(),
             "plans": _public_plan_rows(),
             "notice": {
-                "legacy": "野껉퀣????뽯뮞???袁⑹뿯????곸읈 揶쎛??놁쁽??疫꿸퀣??揶쎛??놁쁽 ??쀪문(疫꿸퀣??疫꿸퀡?????醫???몃빍??",
-                "rejoin": "??덉뵬?紐꾩뵠?遺얠뵬??????李??곗쨮 ?醫됲뇣 揶쎛??뉖립 野껋럩???醫됲뇣 ???뜚 ?類ㅼ퐠???怨몄뒠??몃빍??",
+                "legacy": "기존 회원에게는 기존 혜택이 유지됩니다.",
+                "rejoin": "탈퇴 후 재가입하면 신규 회원 기준이 적용됩니다.",
             },
         }
     )
@@ -5541,7 +5548,7 @@ def get_billing_plans():
 
 @app.get("/api/billing/status")
 def get_billing_status(request: Request):
-    user_id, user_email, created_at_hint = _request_identity_with_created_at(request, required=False)
+    user_id, user_email, created_at_hint = _request_identity_with_created_at(request, required=True)
     status = _billing_status_for_user(user_id, user_email, created_at_hint=created_at_hint)
     status["plans"] = _public_plan_rows()
     return JSONResponse(status)
@@ -5626,25 +5633,25 @@ def redeem_billing_promo_code(payload: BillingPromoRedeemPayload, request: Reque
 
 
 @app.post("/api/billing/payapp/start")
-async def start_payapp_subscription(payload: BillingStartPayload, request: Request):
+def start_payapp_subscription(payload: BillingStartPayload, request: Request):
     user_id, user_email, created_at_hint = _request_identity_with_created_at(request, required=True, require_token=True)
     billing_status = _billing_status_for_user(user_id, user_email, created_at_hint=created_at_hint)
     if not billing_status.get("billing_enabled"):
-        raise HTTPException(status_code=400, detail="野껉퀣??疫꿸퀡????袁⑹춦 ??뽮쉐?遺얜┷筌왖 ??녿릭??щ빍??")
+        raise HTTPException(status_code=400, detail="현재 결제 기능이 비활성화되어 있습니다.")
     if not billing_status.get("is_new_pricing_user"):
-        raise HTTPException(status_code=400, detail="疫꿸퀣??揶쎛??놁쁽 ??쀪문 ???怨몄쁽??癰귢쑬猷?野껉퀣?ｅ첎? ?袁⑹뒄??? ??녿뮸??덈뼄.")
+        raise HTTPException(status_code=400, detail="기존 회원은 별도 결제가 필요하지 않습니다.")
 
     plan_code = _normalize_plan_code(payload.plan_code, fallback=DEFAULT_PLAN_CODE)
     if plan_code not in {LITE_PLAN_CODE, PRO_PLAN_CODE}:
-        raise HTTPException(status_code=400, detail="筌왖?癒곕릭筌왖 ??낅뮉 ?닌됰즴 ???삏??낅빍??")
+        raise HTTPException(status_code=400, detail="지원하지 않는 요금제입니다.")
 
     buyer_phone = _sanitize_phone(payload.buyer_phone)
     if len(buyer_phone) < 9:
-        raise HTTPException(status_code=400, detail="野껉퀣???????袁れ넅 甕곕뜇?뉒몴???而?몴?우쓺 ??낆젾??雅뚯눘苑??")
+        raise HTTPException(status_code=400, detail="휴대전화 번호를 확인해 주세요.")
 
     price = int(PLAN_PRICES_KRW.get(plan_code) or 0)
     if price <= 0:
-        raise HTTPException(status_code=500, detail="野껉퀣??疫뀀뜆釉???쇱젟????而?몴?? ??녿뮸??덈뼄.")
+        raise HTTPException(status_code=500, detail="결제 금액 설정을 확인해 주세요.")
 
     order_id = uuid4().hex
     userid, _, _, _ = _payapp_config()
@@ -5694,7 +5701,7 @@ async def start_payapp_subscription(payload: BillingStartPayload, request: Reque
                 "error_message": error_message,
             }
         )
-        raise HTTPException(status_code=502, detail=error_message or "PayApp ?類?┛野껉퀣???遺욧퍕 ?源낆쨯????쎈솭??됰뮸??덈뼄.")
+        raise HTTPException(status_code=502, detail=error_message or "정기결제 등록에 실패했습니다.")
 
     payurl = str(response_payload.get("payurl") or "").strip()
     rebill_no = str(response_payload.get("rebill_no") or "").strip()
@@ -5731,6 +5738,10 @@ async def start_payapp_subscription(payload: BillingStartPayload, request: Reque
 @app.post("/api/billing/payapp/feedback")
 async def payapp_feedback(request: Request):
     raw_body = await request.body()
+    return await run_in_threadpool(_process_feedback, request, raw_body)
+
+
+def _process_feedback(request: Request, raw_body: bytes):
     payload = _parse_payapp_form(raw_body)
     if not payload:
         payload = {key: str(value) for key, value in request.query_params.items()}
@@ -5825,6 +5836,10 @@ async def payapp_feedback(request: Request):
 @app.post("/api/billing/payapp/fail")
 async def payapp_fail(request: Request):
     raw_body = await request.body()
+    return await run_in_threadpool(_process_fail, request, raw_body)
+
+
+def _process_fail(request: Request, raw_body: bytes):
     payload = _parse_payapp_form(raw_body)
     if not payload:
         payload = {key: str(value) for key, value in request.query_params.items()}
@@ -5875,14 +5890,14 @@ def cancel_subscription(payload: BillingCancelPayload, request: Request):
     user_id, user_email, created_at_hint = _request_identity_with_created_at(request, required=True, require_token=True)
     billing_status = _billing_status_for_user(user_id, user_email, created_at_hint=created_at_hint)
     if not billing_status.get("billing_enabled"):
-        raise HTTPException(status_code=400, detail="野껉퀣??疫꿸퀡????袁⑹춦 ??뽮쉐?遺얜┷筌왖 ??녿릭??щ빍??")
+        raise HTTPException(status_code=400, detail="현재 결제 기능이 비활성화되어 있습니다.")
     if not billing_status.get("is_new_pricing_user"):
-        raise HTTPException(status_code=400, detail="疫꿸퀣??揶쎛??놁쁽 ??쀪문 ?④쑴??? ??? ???怨몄뵠 ?袁⑤뻸??덈뼄.")
+        raise HTTPException(status_code=400, detail="기존 회원은 해지할 구독이 없습니다.")
 
     record = _ensure_billing_record(user_id, user_email, created_at_hint=created_at_hint)
     rebill_no = str(record.get("payapp_rebill_no") or "").strip()
     if not rebill_no:
-        raise HTTPException(status_code=400, detail="??????類?┛野껉퀣???類ｋ궖揶쎛 ??곷뮸??덈뼄.")
+        raise HTTPException(status_code=400, detail="정기결제 번호가 없습니다.")
 
     userid, linkkey, _, _ = _payapp_config()
     response_payload = _payapp_request(
@@ -5895,7 +5910,7 @@ def cancel_subscription(payload: BillingCancelPayload, request: Request):
     )
     if str(response_payload.get("state") or "").strip() != "1":
         error_message = str(response_payload.get("errorMessage") or "").strip()
-        raise HTTPException(status_code=502, detail=error_message or "?類?┛野껉퀣????? ?遺욧퍕????쎈솭??됰뮸??덈뼄.")
+        raise HTTPException(status_code=502, detail=error_message or "정기결제 해지에 실패했습니다.")
 
     _transition_user_plan_from_payment(
         user_id,
@@ -5906,7 +5921,7 @@ def cancel_subscription(payload: BillingCancelPayload, request: Request):
         subscription_status="cancelled",
         active=False,
     )
-    return JSONResponse({"ok": True, "message": "?類?┛野껉퀣?ｅ첎? ?????뤿???щ빍??", "reason": payload.reason})
+    return JSONResponse({"ok": True, "message": "정기결제를 해지했습니다.", "reason": payload.reason})
 
 
 @app.get("/ads.txt")
@@ -5922,14 +5937,14 @@ def get_ads_txt():
 @app.get("/api/assets/html2canvas.min.js")
 def get_html2canvas():
     if not HTML2CANVAS_PATH.exists():
-        raise HTTPException(status_code=404, detail="html2canvas ?癒?텦??筌≪뼚??????곷뮸??덈뼄.")
+        raise HTTPException(status_code=404, detail="지도 이미지 생성 도구를 찾을 수 없습니다.")
     return FileResponse(HTML2CANVAS_PATH, media_type="application/javascript")
 
 
 @app.get("/api/assets/doogpx.png")
 def get_banner():
     if not BANNER_PATH.exists():
-        raise HTTPException(status_code=404, detail="獄쏄퀡瑗????筌왖??筌≪뼚??????곷뮸??덈뼄.")
+        raise HTTPException(status_code=404, detail="로고 이미지를 찾을 수 없습니다.")
     return FileResponse(BANNER_PATH, media_type="image/png")
 
 

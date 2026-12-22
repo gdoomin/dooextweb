@@ -3957,7 +3957,7 @@
       }
       return headers;
     }
-    const VIEWER_STATE_LOCAL_PREFIX = 'doo-viewer-state:';
+    const VIEWER_STATE_LOCAL_PREFIX = viewerStateAccessToken ? 'doo-viewer-state:' : 'doo-shared-viewer-state:';
     const viewerStateStorageKeyRaw = String(payload.viewer_state_key || '').trim();
     const viewerStateLocalKey = viewerStateStorageKeyRaw
       ? `${VIEWER_STATE_LOCAL_PREFIX}${viewerStateStorageKeyRaw}`
@@ -3982,7 +3982,7 @@
       return generated;
     }
     const viewerStateSyncDeviceId = resolveViewerSyncDeviceId();
-    const viewerStateSyncEnabled = !/\/api\/viewer\/default$/i.test(String(window.location.pathname || ''));
+    const viewerStateSyncEnabled = Boolean(viewerStateAccessToken) && !/\/api\/viewer\/default$/i.test(String(window.location.pathname || ''));
     const rawLayerCatalog = Array.isArray(payload.layer_catalog) ? payload.layer_catalog : [];
     function normalizeLayerKey(value) {
       return String(value || '').trim().toLowerCase();
@@ -14448,7 +14448,21 @@
       }
     }
 
+    const saveStatus = document.createElement("output");
+    saveStatus.setAttribute("aria-live", "polite");
+    saveStatus.style.cssText = "position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#112237;color:white;padding:6px 14px;border-radius:8px;z-index:10000;pointer-events:none;font-size:13px";
+    saveStatus.hidden = true;
+    document.body.appendChild(saveStatus);
+    let statusTimer;
+    function showSaveStatus(message, persistent = false) {
+      clearTimeout(statusTimer);
+      saveStatus.textContent = message;
+      saveStatus.hidden = false;
+      if (!persistent) statusTimer = setTimeout(() => { saveStatus.hidden = true; }, 2200);
+    }
+
     function queueRemoteViewerStateSave(statePayload, serialized, forceRemote = false, keepalive = false) {
+      if (!viewerStateSyncEnabled) return;
       viewerStatePendingRemoteSave = {
         payload: statePayload,
         serialized,
@@ -14498,15 +14512,25 @@
         requestOptions.keepalive = true;
       }
 
+      showSaveStatus('지도 저장 중…');
       viewerStateRemoteSaveInFlight = fetch('/viewer-state', requestOptions);
       try {
         const response = await viewerStateRemoteSaveInFlight;
-        if (response && response.ok) {
-          viewerStateLastRemoteSerialized = pending.serialized;
-          viewerStateLastRemoteSavedAt = Date.now();
+        if (!response.ok) throw new Error("save");
+        const result = await response.json();
+        if (!result.ok || result.saved === false) {
+          showSaveStatus("이 지도는 서버에 저장되지 않습니다.");
+          return;
         }
-      } catch (error) {
-        // Ignore and keep user interaction smooth.
+        if (result.sync_pending) {
+          showSaveStatus("서버에는 저장했지만 다른 기기와 동기화하지 못했습니다.", true);
+          return;
+        }
+        viewerStateLastRemoteSerialized = pending.serialized;
+        viewerStateLastRemoteSavedAt = Date.now();
+        showSaveStatus("지도 저장 완료");
+      } catch {
+        showSaveStatus("서버에 저장하지 못했습니다. 로그인 상태와 연결을 확인해 주세요.", true);
       } finally {
         viewerStateRemoteSaveInFlight = null;
         if (viewerStatePendingRemoteSave) {
@@ -14569,6 +14593,7 @@
           },
         };
         saveViewerStateToLocal(statePayload);
+        if (!viewerStateSyncEnabled) return;
         try {
           fetch('/viewer-state', {
             method: 'POST',
