@@ -608,4 +608,4 @@ def build_web_map_payload(
 def build_web_map_html(payload: dict[str, Any], template_path: str) -> str:
     template = Path(template_path).read_text(encoding="utf-8")
     payload_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-    return template.replace("__PAYLOAD_JSON__", payload_json)
+    return template.replace("__PAYLOAD_JSON__", payload_json.replace("<", "\\u003c"))

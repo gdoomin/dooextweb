@@ -1,3 +1,4 @@
+import { parseKmlXml } from "./parse-kml-xml";
 import { kml as toGeoJsonKml } from "@tmcw/togeojson";
 import simplify from "@turf/simplify";
 import type {
@@ -27,7 +28,7 @@ const NUMERIC_POINT_LABEL_RE = /^\s*([+-])?\s*(\d+)\s*$/;
 export type KmlWorkerRequest = {
   type: "parse";
   filename: string;
-  text: string;
+  file: File;
 };
 
 export type KmlWorkerSuccess = {
@@ -40,7 +41,7 @@ export type KmlWorkerError = {
   message: string;
 };
 
-export type KmlWorkerResponse = KmlWorkerSuccess | KmlWorkerError;
+export type KmlWorkerResponse = { type: "progress"; message: string } | KmlWorkerSuccess | KmlWorkerError;
 
 type LineStorageRow = {
   num: string;
@@ -217,15 +218,6 @@ function toPayloadPolygons(polygons: ParsedPolygon[]): PolygonResult[] {
       points: polygon.pointsLonLat.map(([lon, lat]) => [roundCoordinate(lat), roundCoordinate(lon)]),
     };
   });
-}
-
-function parseKmlXml(kmlText: string): XMLDocument {
-  const parser = new DOMParser();
-  const xmlDoc = parser.parseFromString(kmlText, "application/xml");
-  if (xmlDoc.querySelector("parsererror")) {
-    throw new Error("KML XML을 파싱하지 못했습니다.");
-  }
-  return xmlDoc;
 }
 
 function normalizeFeature(feature: Feature<Geometry | null>): GeometryFeature | null {

@@ -12,9 +12,9 @@ class ViewerRoutingTests(unittest.TestCase):
         from backend.app import main
 
         job = {"project_name": "한글검증", "filename": "한글검증.kml", "text_output": "한글 내용", "results": [], "mode": "linestring"}
-        with patch.object(main, "_load_job", return_value=job), patch.object(main, "_job_owner_billing_status", return_value={}), patch.object(main, "_has_feature_access", return_value=True):
+        with patch.object(main, "_download_job", return_value=job), patch.object(main, "_job_owner_billing_status", return_value={}), patch.object(main, "_has_feature_access", return_value=True):
             for download in (main.download_txt, main.download_xlsx):
-                response = download("sample-job")
+                response = download("sample-job", None)
                 header = response.headers["content-disposition"]
                 header.encode("ascii")
                 self.assertIn("filename*=UTF-8''", header)

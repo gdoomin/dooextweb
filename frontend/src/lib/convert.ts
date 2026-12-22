@@ -439,14 +439,8 @@ export function loadLastConvert(): ConvertResponse | null {
 }
 
 export function buildUserHeaders(userId: string, userEmail = "", accessToken = ""): HeadersInit {
-  const headers: Record<string, string> = {
-    "X-DOO-USER-ID": userId,
-    "X-DOO-USER-EMAIL": userEmail,
-  };
-  if (accessToken) {
-    headers.Authorization = `Bearer ${accessToken}`;
-  }
-  return headers;
+  if ((userId || userEmail) && !accessToken) throw new Error("로그인이 필요합니다.");
+  return accessToken ? { Authorization: "Bearer " + accessToken } : {};
 }
 
 export async function persistConvertedJob(
@@ -455,17 +449,10 @@ export async function persistConvertedJob(
   userEmail = "",
   accessToken = "",
 ): Promise<ConvertResponse> {
-  const headers: Record<string, string> = {
+  const headers = {
     "Content-Type": "application/json",
+    ...buildUserHeaders(userId, userEmail, accessToken),
   };
-  if (userId) {
-    headers["X-DOO-USER-ID"] = userId;
-    headers["X-DOO-USER-EMAIL"] = userEmail;
-  }
-  if (accessToken) {
-    headers.Authorization = `Bearer ${accessToken}`;
-  }
-
   const response = await fetch(`${API_BASE_URL}/api/convert`, {
     method: "POST",
     headers,
@@ -473,10 +460,10 @@ export async function persistConvertedJob(
   });
   const { body, rawText } = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body, rawText, "癰궰??野껉퀗?????關肉???쎈솭??됰뮸??덈뼄."));
+    throw new Error(extractErrorMessage(body, rawText, "변환 결과 저장에 실패했습니다"));
   }
   if (!body || typeof body !== "object") {
-    throw new Error("??뺤쒔揶쎛 ??而?몴?癰궰???臾먮뼗??獄쏆꼹???? ??녿릭??щ빍??");
+    throw new Error("변환 결과 형식이 올바르지 않습니다");
   }
   return body as ConvertResponse;
 }
@@ -488,7 +475,7 @@ export async function fetchUserHistory(userId: string, userEmail = "", accessTok
   });
   const { body, rawText } = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body, rawText, "??됰뮞?醫듼봺???븍뜄???? 筌륁궢六??щ빍??"));
+    throw new Error(extractErrorMessage(body, rawText, "작업 내역을 불러오지 못했습니다"));
   }
   if (!body || typeof body !== "object") {
     return [];
@@ -504,10 +491,10 @@ export async function reopenHistoryItem(jobId: string, userId: string, userEmail
   });
   const { body, rawText } = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body, rawText, "??됰뮞?醫듼봺 ???????쇰뻻 ??? 筌륁궢六??щ빍??"));
+    throw new Error(extractErrorMessage(body, rawText, "작업을 다시 열 수 없습니다"));
   }
   if (!body || typeof body !== "object") {
-    throw new Error("??됰뮞?醫듼봺 ?臾먮뼗 ?類ㅻ뻼????而?몴?? ??녿뮸??덈뼄.");
+    throw new Error("작업 데이터 형식이 올바르지 않습니다");
   }
   return body as ConvertResponse;
 }
@@ -645,10 +632,10 @@ export async function deleteHistoryItem(
   });
   const { body, rawText } = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body, rawText, "?????????????????????? ????????????"));
+    throw new Error(extractErrorMessage(body, rawText, "작업 삭제에 실패했습니다"));
   }
   if (!body || typeof body !== "object") {
-    throw new Error("???? ?? ??? ???? ?????.");
+    throw new Error("삭제 결과 형식이 올바르지 않습니다");
   }
   const payload = body as Partial<HistoryDeleteResponse>;
   return {
@@ -674,10 +661,10 @@ export async function deleteAllHistoryItems(
   });
   const { body, rawText } = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body, rawText, "????????????????????????????????????."));
+    throw new Error(extractErrorMessage(body, rawText, "전체 작업 삭제에 실패했습니다"));
   }
   if (!body || typeof body !== "object") {
-    throw new Error("???? ???? ??? ???? ?????.");
+    throw new Error("전체 삭제 결과를 확인할 수 없습니다");
   }
   const payload = body as Partial<HistoryDeleteAllResponse>;
   return {
@@ -706,13 +693,14 @@ async function requestBillingStatus(userId: string, userEmail = "", accessToken 
   const response = await fetch(`${API_BASE_URL}/api/billing/status`, {
     headers: buildUserHeaders(userId, userEmail, accessToken),
     cache: "no-store",
+    signal: AbortSignal.timeout(8000),
   });
   const { body, rawText } = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body, rawText, "野껉퀣???怨밴묶???類ㅼ뵥??? 筌륁궢六??щ빍??"));
+    throw new Error(extractErrorMessage(body, rawText, "회원 등급을 확인하지 못했습니다"));
   }
   if (!body || typeof body !== "object") {
-    throw new Error("野껉퀣???怨밴묶 ?臾먮뼗 ?類ㅻ뻼????而?몴?? ??녿뮸??덈뼄.");
+    throw new Error("회원 등급 응답 형식이 올바르지 않습니다");
   }
   return body as BillingStatusResponse;
 }
@@ -737,10 +725,10 @@ export async function startBillingSubscription(
   });
   const { body, rawText } = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body, rawText, "?닌됰즴 野껉퀣?ｇ몴???뽰삂??? 筌륁궢六??щ빍??"));
+    throw new Error(extractErrorMessage(body, rawText, "구독 결제를 시작할 수 없습니다"));
   }
   if (!body || typeof body !== "object") {
-    throw new Error("?닌됰즴 ??뽰삂 ?臾먮뼗 ?類ㅻ뻼????而?몴?? ??녿뮸??덈뼄.");
+    throw new Error("결제 정보를 확인할 수 없습니다");
   }
   return body as BillingStartResponse;
 }
@@ -760,7 +748,7 @@ export async function cancelBillingSubscription(
   });
   const { body, rawText } = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body, rawText, "?닌됰즴 ???????쎈솭??됰뮸??덈뼄."));
+    throw new Error(extractErrorMessage(body, rawText, "구독 해지에 실패했습니다"));
   }
 }
 
@@ -838,7 +826,7 @@ export async function fetchUserBookmark(
   });
   const { body, rawText } = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body, rawText, "?? ???? ???? ?????."));
+    throw new Error(extractErrorMessage(body, rawText, "즐겨찾기를 불러오지 못했습니다"));
   }
   if (!body || typeof body !== "object") {
     return { items: [], max_items: DEFAULT_BOOKMARK_MAX_ITEMS };
@@ -896,14 +884,14 @@ export async function saveUserBookmark(
   });
   const { body, rawText } = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body, rawText, "?? ???? ???? ?????."));
+    throw new Error(extractErrorMessage(body, rawText, "즐겨찾기 저장에 실패했습니다"));
   }
   if (!body || typeof body !== "object") {
-    throw new Error("?? ??? ?? ??? ???? ?????.");
+    throw new Error("즐겨찾기 응답이 올바르지 않습니다");
   }
   const payload = body as Partial<UserBookmarkPayload>;
   if (!Array.isArray(payload.items)) {
-    throw new Error("?? ??? ?? ??? ???? ????.");
+    throw new Error("저장된 즐겨찾기를 확인할 수 없습니다");
   }
   return {
     items: payload.items
@@ -945,7 +933,7 @@ export async function deleteUserBookmark(
   });
   const { body, rawText } = await parseResponseBody(response);
   if (!response.ok) {
-    throw new Error(extractErrorMessage(body, rawText, "?? ???? ???? ?????."));
+    throw new Error(extractErrorMessage(body, rawText, "즐겨찾기 삭제에 실패했습니다"));
   }
   if (!body || typeof body !== "object") {
     return { items: [], max_items: DEFAULT_BOOKMARK_MAX_ITEMS };

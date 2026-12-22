@@ -1003,6 +1003,7 @@ export function HomeScreen({
   );
   const [fileAccept, setFileAccept] = useState(DEFAULT_FILE_ACCEPT);
   const [statusTone, setStatusTone] = useState<"idle" | "loading" | "success" | "error">(restored ? "success" : "idle");
+  const [conversion, setConversion] = useState<AbortController | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [historyOpeningId, setHistoryOpeningId] = useState("");
   const [historyAppendingId, setHistoryAppendingId] = useState("");
@@ -1015,6 +1016,9 @@ export function HomeScreen({
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMessage, setAuthMessage] = useState("전체 기능을 사용하려면 회원가입이 필요합니다.");
   const [billingStatus, setBillingStatus] = useState<BillingStatusResponse | null>(null);
+  const [billingAttempt, setBillingAttempt] = useState(0);
+  const [billingFailed, setBillingFailed] = useState(false);
+  const [recentLegacyId, setRecentLegacyId] = useState("");
   const [billingLoading, setBillingLoading] = useState(false);
   const [billingActionLoading, setBillingActionLoading] = useState(false);
   const [buyerPhone, setBuyerPhone] = useState("");
@@ -1234,36 +1238,49 @@ export function HomeScreen({
     let cancelled = false;
 
     async function run() {
+      setBillingFailed(false);
       if (!userId || !accessToken) {
         setBillingStatus(null);
+        setRecentLegacyId("");
         setBillingLoading(false);
         return;
       }
-
-      setBillingLoading(true);
+      // Only a display hint. Never grant privileges from browser storage.
+      const key = "doo:legacy:" + userId;
       try {
-        const status = await fetchBillingStatus(userId, userEmail, accessToken);
-        if (!cancelled) {
+        setRecentLegacyId(Number(sessionStorage.getItem(key)) > Date.now() ? userId : "");
+      } catch { setRecentLegacyId(""); }
+      setBillingLoading(true);
+      for (let attempt = 0; attempt < 2 && !cancelled; attempt++) {
+        try {
+          const status = await fetchBillingStatus(userId, userEmail, accessToken);
+          if (cancelled) return;
+          if (status.user_id !== userId) throw new Error("회원 정보가 일치하지 않습니다.");
           setBillingStatus(status);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setBillingStatus(null);
-          setStatusTone("error");
-          setStatusMessage(describeUnknownError(error, "구독 상태를 확인하지 못했습니다."));
-        }
-      } finally {
-        if (!cancelled) {
           setBillingLoading(false);
+          try {
+            if (status.legacy_full_access || status.plan_code === "legacy") {
+              sessionStorage.setItem(key, String(Date.now() + 300000));
+            } else {
+              sessionStorage.removeItem(key);
+            }
+          } catch { /* Browser storage is optional. */ }
+          return;
+        } catch {
+          if (cancelled) return;
+          if (!attempt) await new Promise(resolve => setTimeout(resolve, 650));
         }
+      }
+      if (!cancelled) {
+        setBillingStatus(null);
+        setBillingFailed(true);
+        setBillingLoading(false);
       }
     }
 
-    run();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, userEmail, accessToken]);
+    void run();
+    return () => { cancelled = true; };
+  }, [userId, userEmail, accessToken, billingAttempt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1712,6 +1729,12 @@ export function HomeScreen({
     try {
       const identity = await resolveCurrentIdentity();
       const uploadAuthenticated = Boolean(identity.id);
+      if (identity.id && !identity.token) throw new Error("다시 로그인한 후 파일을 열어 주세요.");
+      const limit = billingReady && billingStatus?.billing_enabled && !isSharedFile
+        ? billingStatus.file_size_limit_mb || 200 : 200;
+      if (file.size > limit * 1024 * 1024) {
+        throw new Error("파일 용량이 " + limit + "MB를 초과합니다. 파일을 나누어 주세요.");
+      }
       let converted: ConvertResponse;
 
       if (isSharedFile) {
@@ -1732,7 +1755,12 @@ export function HomeScreen({
           identity.token,
         );
       } else {
-        const convertedForUpload = attachViewerTitleLabelToPayload(await convertKmlFileInBrowser(file));
+        const controller = new AbortController();
+        if (/\.km[lz]$/i.test(file.name)) setConversion(controller);
+        const convertedForUpload = attachViewerTitleLabelToPayload(
+          await convertKmlFileInBrowser(file, controller.signal, setStatusMessage),
+        );
+        setConversion(null);
         setStatusMessage("변환이 완료되어 서버에 저장하는 중입니다...");
         converted = await persistConvertedJob(
           {
@@ -1784,6 +1812,7 @@ export function HomeScreen({
         ),
       );
     } finally {
+      setConversion(null);
       setIsLoading(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -2099,6 +2128,12 @@ export function HomeScreen({
 
   function openViewer() {
     if (isAuthenticated && !billingReady) {
+      if (billingFailed) {
+        setBillingAttempt(n => n + 1);
+        setStatusTone("loading");
+        setStatusMessage("회원 혜택을 다시 확인하고 있습니다.");
+        return;
+      }
       setStatusTone("loading");
       setStatusMessage("회원 혜택을 확인하고 있습니다. 잠시 후 다시 눌러 주세요.");
       return;
@@ -2133,6 +2168,30 @@ export function HomeScreen({
     setStatusMessage("도식화 Viewer를 열었습니다.");
   }
 
+  async function downloadResult(format: "txt" | "xlsx") {
+    if (!response) return;
+    try {
+      const { token } = await resolveCurrentIdentity();
+      if (!token) throw new Error("로그인 후 다운로드해 주세요.");
+      const result = await fetch(API_BASE_URL + "/api/download/" + encodeURIComponent(response.job_id) + "/" + format, {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      if (!result.ok) throw new Error("파일을 내려받지 못했습니다. 로그인과 이용 권한을 확인해 주세요.");
+      const link = document.createElement("a");
+      const name = result.headers.get("content-disposition")?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+      link.download = name ? decodeURIComponent(name) : response.project_name + "." + format;
+      link.href = URL.createObjectURL(await result.blob());
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      setStatusTone("success");
+      setStatusMessage("다운로드를 시작했습니다.");
+    } catch (error) {
+      setStatusTone("error");
+      setStatusMessage(describeUnknownError(error, "다운로드에 실패했습니다."));
+    }
+  }
+
   function downloadText() {
     if (!response?.txt_download_url) {
       setStatusTone("error");
@@ -2148,9 +2207,7 @@ export function HomeScreen({
       return;
     }
 
-    window.open(response.txt_download_url, "_blank", "noopener,noreferrer");
-    setStatusTone("success");
-    setStatusMessage("텍스트 파일 다운로드를 시작했습니다.");
+    void downloadResult("txt");
   }
 
   function downloadExcel() {
@@ -2168,9 +2225,7 @@ export function HomeScreen({
       return;
     }
 
-    window.open(response.xlsx_download_url, "_blank", "noopener,noreferrer");
-    setStatusTone("success");
-    setStatusMessage("엑셀 파일 다운로드를 시작했습니다.");
+    void downloadResult("xlsx");
   }
 
   async function handleAuthButton() {
@@ -2585,12 +2640,17 @@ export function HomeScreen({
                 <div className="doo-billing-card">
                   <div className="doo-billing-head">
                     <button type="button" className="doo-billing-status-button" disabled>
-                      구독 상태 {!billingReady ? "확인 중..." : billingStatus?.plan_code.toUpperCase()}
+                      구독 상태 {billingReady ? billingStatus?.plan_code.toUpperCase() : billingFailed ? "확인 실패" : recentLegacyId === userId ? "LEGACY (재확인 중)" : "확인 중..."}
                     </button>
                   </div>
 
                   {!billingReady ? (
-                    <p className="doo-billing-help">회원 혜택을 확인하고 있습니다.</p>
+                    billingFailed ? (
+                      <p className="doo-billing-help" role="alert">
+                        회원 등급을 확인하지 못했습니다.{" "}
+                        <button type="button" className="doo-billing-status-button" onClick={() => setBillingAttempt(n => n + 1)}>다시 확인</button>
+                      </p>
+                    ) : <p className="doo-billing-help">회원 혜택을 확인하고 있습니다.</p>
                   ) : billingStatus?.billing_enabled ? (
                     <>
                       <p className="doo-billing-meta">
@@ -2753,10 +2813,10 @@ export function HomeScreen({
                 <button
                   type="button"
                   className={`doo-open-button${isLoading ? " is-loading" : ""}`}
-                  onClick={() => openFileDialog("replace")}
-                  disabled={isLoading}
+                  onClick={() => conversion ? conversion.abort() : openFileDialog("replace")}
+                  disabled={isLoading && !conversion}
                 >
-                  {isLoading ? "불러오는 중..." : "파일 열기"}
+                  {conversion ? "변환 취소" : isLoading ? "불러오는 중..." : "파일 열기"}
                 </button>
                 <button
                   type="button"
