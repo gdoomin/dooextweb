@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-22T15:18:19.266841+00:00",
-  "last_successful_at": "2026-12-22T15:18:19.266841+00:00",
-  "last_attempted_at": "2026-12-22T15:18:19.266841+00:00",
+  "updated_at": "2026-12-22T18:18:58.353466+00:00",
+  "last_successful_at": "2026-12-22T18:18:58.353466+00:00",
+  "last_attempted_at": "2026-12-22T18:18:58.353466+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
@@ -91,7 +91,7 @@
           "textLogoPath": null,
           "oemNo": "1",
           "rewardAmount": 0,
-          "readCount": 2236,
+          "readCount": 2758,
           "badges": [
             {
               "code": "VIEWS_OVER_1000",
@@ -104,7 +104,7 @@
               "attributes": {}
             }
           ],
-          "_internal_score": 1877.9773,
+          "_internal_score": 1887.6637,
           "_internal_weightValue": 10,
           "_internal_keywordList": null,
           "_internal_featureWorkCode": "기관사,조종",
@@ -113,8 +113,8 @@
           "_internal_featureSkillCode": "승무원,운항,측량,영상처리",
           "_internal_featureCompanyCode": "첨단공간정보",
           "_internal_featureLocationCode": "김포공항,신방화,송정,마곡,강서구,공항시장",
-          "_internal_featureTotalCode": "김포공항,공간,측량,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,영상처리,공항시장",
-          "popularityScore": 999,
+          "_internal_featureTotalCode": "공간,김포공항,측량,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,영상처리,공항시장",
+          "popularityScore": 1414,
           "payRange": {
             "start": "0",
             "end": "0"
