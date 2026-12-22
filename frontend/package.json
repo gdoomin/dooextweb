@@ -9,7 +9,7 @@
     "lint": "eslint",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && wrangler dev",
-    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+    "cf:deploy": "opennextjs-cloudflare build && node scripts/deploy-cloudflare.mjs"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.17.1",
