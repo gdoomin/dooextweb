@@ -1,9 +1,157 @@
 {
-  "updated_at": "2026-12-25T18:18:28.241549+00:00",
-  "last_successful_at": "2026-12-25T18:18:28.241549+00:00",
-  "last_attempted_at": "2026-12-25T18:18:28.241549+00:00",
+  "updated_at": "2026-12-25T21:16:34.475565+00:00",
+  "last_successful_at": "2026-12-25T21:16:34.475565+00:00",
+  "last_attempted_at": "2026-12-25T21:16:34.475565+00:00",
   "source_label": "Integrated pilot jobs",
   "cache_status": "fresh",
   "cache_warning": "",
-  "items": []
+  "items": [
+    {
+      "id": "50498565",
+      "slug": "첨단공간정보-운항승무원-채용신입-50498565",
+      "job_no": "50498565",
+      "source_job_key": "50498565",
+      "title": "운항승무원 채용(신입)",
+      "company": "㈜첨단공간정보",
+      "company_slug": "첨단공간정보",
+      "location": "김포공항,신방화,송정,마곡,강서구,공항시장",
+      "employment_type": "",
+      "employment_type_code": "full_time",
+      "experience": "1",
+      "experience_level": "open",
+      "deadline_text": "2027.01.07",
+      "deadline_date": "2027.01.07",
+      "period_text": "",
+      "d_day": "",
+      "matched_keywords": [
+        "운항승무원"
+      ],
+      "source": "JobKorea Search",
+      "source_code": "jobkorea",
+      "source_label": "JobKorea Search",
+      "url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50498565",
+      "source_url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50498565",
+      "role_family": "other_flight_crew",
+      "license_tags": [],
+      "aircraft_category": "fixed_wing",
+      "aircraft_types": [],
+      "summary": "김포공항,신방화,송정,마곡,강서구,공항시장 · 1",
+      "posted_at": "2026-12-07T16:23:44.577+09:00",
+      "deadline_at": "2027-01-07T23:00:00+09:00",
+      "is_always_open": false,
+      "location_country": "",
+      "location_region": "김포공항,신방화,송정,마곡,강서구,공항시장",
+      "location_city": "",
+      "search_document": "운항승무원 채용(신입) ㈜첨단공간정보 김포공항,신방화,송정,마곡,강서구,공항시장 1 ,건설·시공·토목·조경,조종·기관사, 승무원,운항,측량,영상처리 김포공항,신방화,송정,마곡,강서구,공항시장 운항승무원",
+      "raw_payload": {
+        "source_record": {
+          "id": "50498565",
+          "legacyJobNo": "52064446",
+          "title": "운항승무원 채용(신입)",
+          "createdAt": "2026-12-07T16:23:44.577+09:00",
+          "postingCompanyName": "㈜첨단공간정보",
+          "userRefType": "C",
+          "memberSystemNo": "132568",
+          "jobOrIndustryCodeList": [
+            "1000019",
+            "1000276"
+          ],
+          "employmentTypeCodeList": [
+            "1/0",
+            "2/1"
+          ],
+          "areaCodeList": [
+            "I040"
+          ],
+          "careerType": "1",
+          "careerRange": 0,
+          "educationCode": "0",
+          "benefitNameList": [],
+          "companyName": "㈜첨단공간정보",
+          "companyType": "0",
+          "isExposeWorkCompany": false,
+          "receptionOptionType": "100000",
+          "applicationPeriod": {
+            "start": "2026-12-07T00:00:00+09:00",
+            "end": "2027-01-07T23:00:00+09:00"
+          },
+          "isSubcontract": false,
+          "isNewcomerJob": false,
+          "jobTypeCode": null,
+          "isExistProductLogo": true,
+          "stockTypeCode": "0",
+          "companyRank": 0,
+          "companySubsidiary": null,
+          "smallGiantCompanyTypeCode": "0",
+          "excellentSmallCompanyTypeCode": 0,
+          "awardInfo": "0",
+          "goodWorkCompanyCodeList": null,
+          "productStatus": 0,
+          "companyLogoPath": "/Images/Logo/128/c/d/2973i00io51602_2020d6adq1795id.gif?p=y&hash=c",
+          "textLogoPath": null,
+          "oemNo": "1",
+          "rewardAmount": 0,
+          "readCount": 3425,
+          "badges": [
+            {
+              "code": "VIEWS_OVER_1000",
+              "attributes": {}
+            }
+          ],
+          "badgesV2": [
+            {
+              "code": "ENTRY_NEWBIE",
+              "attributes": {}
+            }
+          ],
+          "_internal_score": 1856.7059,
+          "_internal_weightValue": 10,
+          "_internal_keywordList": null,
+          "_internal_featureWorkCode": "기관사,조종",
+          "_internal_featureIndustryCode": "건설,조경,시공,토목,공간,측량",
+          "_internal_featureToolCode": "",
+          "_internal_featureSkillCode": "승무원,운항,측량,영상처리",
+          "_internal_featureCompanyCode": "첨단공간정보",
+          "_internal_featureLocationCode": "김포공항,신방화,송정,마곡,강서구,공항시장",
+          "_internal_featureTotalCode": "김포공항,공간,측량,기관사,승무원,강서구,시공,조종,건설,신방화,송정,조경,마곡,토목,운항,첨단공간정보,영상처리,공항시장",
+          "popularityScore": 1609,
+          "payRange": {
+            "start": "0",
+            "end": "0"
+          },
+          "isAppliedJob": false,
+          "jobClassificationOrIndustry": ",건설·시공·토목·조경,조종·기관사,",
+          "memberId": "cd4523",
+          "payTypeCode": 0,
+          "isStarter": "0",
+          "urlName": "",
+          "companyTypeCode": 1,
+          "ad": null
+        },
+        "normalized": {
+          "id": "50498565",
+          "job_no": "50498565",
+          "title": "운항승무원 채용(신입)",
+          "company": "㈜첨단공간정보",
+          "location": "김포공항,신방화,송정,마곡,강서구,공항시장",
+          "employment_type": "",
+          "experience": "1",
+          "deadline_text": "2027.01.07",
+          "deadline_date": "2027.01.07",
+          "period_text": "",
+          "d_day": "",
+          "matched_keywords": [
+            "운항승무원"
+          ],
+          "source": "JobKorea Search",
+          "url": "https://www.jobkorea.co.kr/Recruit/GI_Read/50498565",
+          "role_family": "other_flight_crew",
+          "license_tags": [],
+          "aircraft_category": "fixed_wing",
+          "aircraft_types": [],
+          "summary": "김포공항,신방화,송정,마곡,강서구,공항시장 · 1"
+        }
+      }
+    }
+  ]
 }
